@@ -877,3 +877,21 @@ body { min-height: 100dvh; }
   font-size: 12px;
   white-space: nowrap;
 }
+#btnGif {
+  flex: 0 0 38px;
+  height: 36px;
+  background: #28284f;
+  color: #e3e2ff;
+  border: 1px solid #7778c8;
+  border-radius: 9px;
+  font: 700 13px system-ui;
+  cursor: pointer;
+}
+#btnGif[aria-expanded="true"] { background: #5956c9; }
+#gifPicker { width: min(280px, 90vw); left: 10px; }
+#uploadGif, .photo { width: 100%; border: 1px solid #7778c8; background: #28284f; }
+#gifPicker a { display: block; padding-top: 14px; }
+@media (max-width: 390px) {
+  .chat-input-bar .action-btn { padding: 4px; }
+  .chat-input-bar textarea { min-width: 0; }
+}

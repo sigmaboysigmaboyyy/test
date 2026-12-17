@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=gif2">
 </head>
 <body>
   <!-- Background Glow FX -->
@@ -151,9 +151,12 @@
         </div>
 
         <!-- Emoji Bar Dropdown -->
-        <div id="emojiPicker" class="emoji-picker-popover hidden">
+        <div id="gifPicker" class="emoji-picker-popover hidden">
+          <button type="button" class="btn-secondary" id="uploadGif" data-label="uploadGif"></button>
           <a href="https://giphy.com/" target="_blank" rel="noopener noreferrer" data-label="findGif"></a>
           <p data-label="pasteGif"></p>
+        </div>
+        <div id="emojiPicker" class="emoji-picker-popover hidden">
           <div class="emoji-list">
             <span>😀</span><span>😂</span><span>😍</span><span>🔥</span><span>👍</span>
             <span>❤️</span><span>🎉</span><span>🚀</span><span>😎</span><span>🙌</span>
@@ -174,6 +177,7 @@
             😀
           </button>
 
+          <button type="button" id="btnGif" aria-controls="gifPicker" aria-expanded="false">GIF</button>
           <div class="input-wrapper">
             <textarea id="messageInput" placeholder="Напишите сообщение..." data-placeholder="write" rows="1" maxlength="2000"></textarea>
           </div>
@@ -237,6 +241,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=gif2"></script>
 </body>
 </html>

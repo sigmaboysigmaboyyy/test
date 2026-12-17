@@ -5,6 +5,7 @@
     photo: ['Загрузить фото', 'Upload photo', '上传照片'],
     archive: ['Хранить до 300 текстовых сообщений в этом браузере. Отключение удалит копию.', 'Keep up to 300 text messages in this browser. Turn off and save to erase the copy.', '在此浏览器保存最多 300 条文字消息。关闭并保存即可删除本地副本。'],
     storageError: ['Не удалось сохранить историю', 'Could not save local history', '无法保存本地记录'],
+    uploadGif: ['Загрузить GIF (до 10 МБ)', 'Upload GIF (up to 10 MB)', '上传动图（最大 10 MB）'],
     findGif: ['Найти GIF на GIPHY ↗', 'Find GIFs on GIPHY ↗', '在 GIPHY 上搜索动图 ↗'],
     pasteGif: ['Отправьте ссылку на GIF отдельным сообщением.', 'Paste a GIF link as its own message.', '请单独发送动图链接。'],
     loadGif: ['Показать GIF с GIPHY', 'Load GIF from GIPHY', '加载 GIPHY 动图'],
@@ -815,7 +816,29 @@
   }
 
   // --- Image Upload Handling ---
-  btnAttachImage.addEventListener('click', () => imageInput.click());
+  btnAttachImage.addEventListener('click', () => {
+    imageInput.accept = 'image/*';
+    imageInput.click();
+  });
+
+  const gifButton = document.getElementById('btnGif');
+  const gifPicker = document.getElementById('gifPicker');
+  function showGifs(open) {
+    gifPicker.classList.toggle('hidden', !open);
+    gifButton.setAttribute('aria-expanded', String(open));
+  }
+  gifButton.onclick = () => showGifs(gifPicker.classList.contains('hidden'));
+  document.getElementById('uploadGif').onclick = () => {
+    showGifs(false);
+    imageInput.accept = 'image/gif';
+    imageInput.click();
+  };
+  document.addEventListener('click', event => {
+    if (!gifPicker.contains(event.target) && event.target !== gifButton) showGifs(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') showGifs(false);
+  });
 
   imageInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
