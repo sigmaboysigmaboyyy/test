@@ -924,3 +924,17 @@ body { min-height: 100dvh; }
 .msg-img.inline-gif { width: min(240px, 53vw); height: min(180px, 40vw); object-fit: contain; margin: 0; }
 .msg-header { flex-wrap: wrap; }
 .msg-header .chat-afk { margin-left: 0; font-weight: 600; }
+
+.chat-section.inbox-mode > :not(#inbox), .chat-section:not(.inbox-mode) > #inbox,
+.app-body:has(.inbox-mode) .sidebar-users { display:none; }
+#inbox { width:min(100%, 520px); margin:0 auto; padding:24px 18px; overflow:auto; }
+#inbox p { line-height:1.5; color:#bdc1de; margin:18px 0; }
+#invite, #inviteCode, #contacts button { width:100%; }
+#contacts button, #dmBack, #inviteCode { background:#232846; color:white; border:1px solid #444c79; border-radius:12px; padding:12px; cursor:pointer; }
+#contacts button { margin-top:10px; text-align:left; font-size:17px; }
+#inviteCode { margin-top:12px; font:16px monospace; text-align:center; }
+#accept, #dmBar { display:flex; align-items:center; gap:10px; margin-top:14px; }
+#accept input { flex:1; }
+#dmBar { padding:6px 12px; margin:0; background:#151930; }
+#dmName { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#dmBack { flex-shrink:0; }

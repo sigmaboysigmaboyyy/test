@@ -15,25 +15,69 @@ function createHistory(connectionString) {
       body text NOT NULL,
       media_bytes integer NOT NULL
     )`);
-    const { rows } = await pool.query('SELECT body FROM whisper_messages ORDER BY seq');
-    return rows.map(row => JSON.parse(row.body));
+    await pool.query(`CREATE TABLE IF NOT EXISTS whisper_pairs (
+      id uuid PRIMARY KEY, a text NOT NULL, b text NOT NULL, name_a text, name_b text,
+      UNIQUE(a,b), CHECK(a<b));
+      CREATE TABLE IF NOT EXISTS whisper_dm (
+      seq bigserial PRIMARY KEY, room uuid REFERENCES whisper_pairs(id) NOT NULL,
+      body text NOT NULL, media_bytes integer NOT NULL)`);
   }
 
-  async function append(message) {
+  async function list(me) {
+    return (await pool.query('SELECT * FROM whisper_pairs WHERE a=$1 OR b=$1', [me])).rows;
+  }
+
+  async function pair(first, second) {
+    const [a,b] = [first, second].sort((x,y) => x.authorId < y.authorId ? -1 : 1);
+    const id = require('node:crypto').randomUUID();
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query('LOCK TABLE whisper_messages IN SHARE ROW EXCLUSIVE MODE');
+      const result = await client.query(`INSERT INTO whisper_pairs VALUES($1,$2,$3,$4,$5)
+        ON CONFLICT(a,b) DO NOTHING RETURNING id`,[id,a.authorId,b.authorId,a.username,b.username]);
+      if (result.rowCount && process.env.WHISPER_LEGACY_PAIR) {
+        const [firstName, firstIcon, secondName] = JSON.parse(process.env.WHISPER_LEGACY_PAIR);
+        // Only consider IDs already bound to an installation before the public room closed.
+        const old = (await client.query('SELECT body,media_bytes FROM whisper_messages ORDER BY seq')).rows;
+        const messages = old.map(row => JSON.parse(row.body)).filter(m => m.type === 'user' && /^[a-f0-9]{64}$/.test(m.authorId));
+        const ids = predicate => [...new Set(messages.filter(predicate).map(m => m.authorId))];
+        const firstIds = ids(m => m.username === firstName && m.avatar === firstIcon);
+        const secondIds = ids(m => m.username === secondName);
+        if (firstIds.length === 1 && secondIds.length === 1 && [firstIds[0],secondIds[0]].sort().join() === [a.authorId,b.authorId].join()) {
+          for (const m of messages.filter(m => [a.authorId,b.authorId].includes(m.authorId))) {
+            await client.query('INSERT INTO whisper_dm(room,body,media_bytes) VALUES ($1,$2,$3)',
+              [id, JSON.stringify(m), (m.image?.length || 0)+(m.avatar?.length || 0)]);
+          }
+        }
+      }
+      await client.query('COMMIT');
+    } catch(e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally { client.release(); }
+  }
+
+  async function read(room, me) {
+    const result = await pool.query(`SELECT body FROM whisper_dm JOIN whisper_pairs ON room=id
+      WHERE room=$1 AND (a=$2 OR b=$2) ORDER BY seq`,[room,me]);
+    return result.rows.map(r => JSON.parse(r.body));
+  }
+
+  async function append(message, room) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('LOCK TABLE whisper_dm IN SHARE ROW EXCLUSIVE MODE');
       const size = (message.image?.length || 0) + (message.avatar?.length || 0);
-      await client.query('INSERT INTO whisper_messages(body, media_bytes) VALUES ($1, $2)',
-        [JSON.stringify(message), size]);
-      const result = await client.query(`DELETE FROM whisper_messages WHERE seq IN (
+      await client.query('INSERT INTO whisper_dm(body, media_bytes, room) VALUES ($1, $2, $3)',
+        [JSON.stringify(message), size, room]);
+      const result = await client.query(`DELETE FROM whisper_dm WHERE seq IN (
         SELECT seq FROM (
           SELECT seq, row_number() OVER recent AS position,
                  sum(media_bytes) OVER recent AS cumulative
-          FROM whisper_messages WINDOW recent AS (ORDER BY seq DESC)
+          FROM whisper_dm WHERE room=$3 WINDOW recent AS (ORDER BY seq DESC)
         ) ranked WHERE position > $1 OR cumulative > $2
-      )`, [limit, mediaBudget]);
+      )`, [limit, mediaBudget, room]);
       await client.query('COMMIT');
       return result.rowCount;
     } catch (err) {
@@ -43,7 +87,7 @@ function createHistory(connectionString) {
       client.release();
     }
   }
-  return { restore, append };
+  return { restore, append, list, pair, read };
 }
 
 module.exports = createHistory;

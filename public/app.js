@@ -2,248 +2,259 @@
   'use strict';
 
   const labels = {
-    photo: ['Загрузить фото', 'Upload photo', '上传照片'],
-    archive: ['Хранить до 300 текстовых сообщений в этом браузере. Отключение удалит копию.', 'Keep up to 300 text messages in this browser. Turn off and save to erase the copy.', '在此浏览器保存最多 300 条文字消息。关闭并保存即可删除本地副本。'],
-    saveFailed: ['Сообщение не сохранено. Отправьте ещё раз.', 'Message could not be saved. Please resend.', '消息未保存，请重新发送。'],
-    storageError: ['Не удалось сохранить историю', 'Could not save local history', '无法保存本地记录'],
-    uploadGif: ['Загрузить GIF (до 10 МБ)', 'Upload GIF (up to 10 MB)', '上传动图（最大 10 MB）'],
-    findGif: ['Поиск GIF', 'Search GIFs', '搜索动图'],
-    gifBusy: ['Поиск…', 'Searching…', '搜索中…'],
-    gifEmpty: ['Нет GIF. Попробуйте другой запрос.', 'No GIFs found. Try another search.', '没有动图，请换个关键词。'],
-    gifError: ['Не удалось загрузить GIF. Попробуйте ещё раз.', 'Could not load GIFs. Try again.', '动图加载失败，请重试。'],
-    gifOffline: ['Дождитесь подключения', 'Wait for chat to reconnect', '请等待重新连接'],
-    badFile: ['Не удалось открыть изображение', 'Unable to open image', '无法打开图片'],
+    toZhTw: ['Перевод на традиционный китайский (Тайвань)', 'Translate to Traditional Chinese (Taiwan)', '翻译成繁体中文（台湾）', '翻譯成繁體中文（台灣）'],
+    inbox: ['‹ Чаты','‹ Chats','‹ 消息', "‹ 聊天"],
+    dmHelp: ['Передайте код другу лично. Он действует 10 минут и только один раз. Доступ привязан к этому браузеру или приложению.', 'Share your single-use code privately. It expires in 10 minutes. Chats are tied to this browser or app.', '请私下分享一次性邀请码，10 分钟内有效。聊天绑定当前浏览器或应用。', "請私下分享一次性邀請碼。邀請碼在 10 分鐘內有效。聊天記錄與此瀏覽器或應用程式綁定。"],
+    invite: ['Создать код','Create invite code','生成邀请码', "產生邀請碼"],
+    code: ['Код друга','Friend’s invite code','好友邀请码', "好友的邀請碼"],
+    add: ['Добавить','Add','添加', "新增"],
+    dmError: ['Не удалось подключиться. Проверьте код.', 'Could not connect. Check the code and try again.', '连接失败，请检查邀请码。', "無法連線。請確認邀請碼後再試一次。"],
+    photo: ['Загрузить фото', 'Upload photo', '上传照片', "上傳照片"],
+    archive: ['Хранить до 300 текстовых сообщений в этом браузере. Отключение удалит копию.', 'Keep up to 300 text messages in this browser. Turn off and save to erase the copy.', '在此浏览器保存最多 300 条文字消息。关闭并保存即可删除本地副本。', "在此瀏覽器保留最多 300 則文字訊息。關閉並儲存即可清除本機副本。"],
+    saveFailed: ['Сообщение не сохранено. Отправьте ещё раз.', 'Message could not be saved. Please resend.', '消息未保存，请重新发送。', "無法儲存訊息，請重新傳送。"],
+    storageError: ['Не удалось сохранить историю', 'Could not save local history', '无法保存本地记录', "無法儲存本機記錄"],
+    uploadGif: ['Загрузить GIF (до 10 МБ)', 'Upload GIF (up to 10 MB)', '上传动图（最大 10 MB）', "上傳 GIF（最多 10 MB）"],
+    findGif: ['Поиск GIF', 'Search GIFs', '搜索动图', "搜尋 GIF"],
+    gifBusy: ['Поиск…', 'Searching…', '搜索中…', "搜尋中…"],
+    gifEmpty: ['Нет GIF. Попробуйте другой запрос.', 'No GIFs found. Try another search.', '没有动图，请换个关键词。', "找不到 GIF，請試試其他關鍵字。"],
+    gifError: ['Не удалось загрузить GIF. Попробуйте ещё раз.', 'Could not load GIFs. Try again.', '动图加载失败，请重试。', "無法載入 GIF，請再試一次。"],
+    gifOffline: ['Дождитесь подключения', 'Wait for chat to reconnect', '请等待重新连接', "請等待聊天重新連線"],
+    badFile: ['Не удалось открыть изображение', 'Unable to open image', '无法打开图片', "無法開啟圖片"],
   "title": [
-    "Whisper — Общий чат",
-    "Whisper — Public chat",
-    "Whisper — 公共聊天室"
+    "Whisper — Личные сообщения",
+    "Whisper — Direct messages",
+    "Whisper — 私信", "Whisper — 私人訊息"
   ],
   "language": [
     "Язык интерфейса",
     "Interface language",
-    "界面语言"
+    "界面语言", "介面語言"
   ],
   "welcome": [
     "Добро пожаловать!",
     "Welcome!",
-    "欢迎！"
+    "欢迎！", "歡迎！"
   ],
   "intro": [
-    "Выберите ваш никнейм и аватар, чтобы войти в общий чат без регистрации.",
+    "Выберите ваш никнейм и аватар, чтобы начать переписку без регистрации.",
     "Choose a nickname and avatar to join without signing up.",
-    "选择昵称和头像，无需注册即可加入聊天。"
+    "选择昵称和头像，无需注册即可加入聊天。", "選擇暱稱和頭像，無須註冊即可開始聊天。"
   ],
   "nickname": [
     "Ваш Никнейм",
     "Nickname",
-    "昵称"
+    "昵称", "暱稱"
   ],
   "example": [
     "Например: CyberNinja",
     "Example: CyberNinja",
-    "例如：小星星"
+    "例如：小星星", "例如：小星星"
   ],
   "generate": [
     "Сгенерировать случайный ник",
     "Generate a nickname",
-    "生成随机昵称"
+    "生成随机昵称", "產生隨機暱稱"
   ],
   "random": [
     "🎲 Случайный",
     "🎲 Random",
-    "🎲 随机"
+    "🎲 随机", "🎲 隨機"
   ],
   "avatar": [
     "Выберите Аватар-Иконку",
     "Choose an avatar",
-    "选择头像"
+    "选择头像", "選擇頭像"
   ],
   "color": [
     "Цвет Аватара",
     "Avatar color",
-    "头像颜色"
+    "头像颜色", "頭像顏色"
   ],
   "enter": [
     "Войти в Чат 🚀",
     "Join chat 🚀",
-    "进入聊天 🚀"
+    "进入聊天 🚀", "開始聊天 🚀"
   ],
   "live": [
     "В СЕТИ",
     "LIVE",
-    "在线"
+    "在线", "上線中"
   ],
   "channel": [
-    "🌐 Общий Канал",
-    "🌐 Public chat",
-    "🌐 公共聊天"
+    "Личные сообщения",
+    "Direct messages",
+    "私信", "私人訊息"
   ],
   "translate": [
     "Автоперевод новых сообщений",
     "Auto-translate new messages",
-    "自动翻译新消息"
+    "自动翻译新消息", "自動翻譯新收到的訊息"
   ],
   "off": [
     "Перевод выключен",
     "Translation off",
-    "关闭翻译"
+    "关闭翻译", "關閉翻譯"
   ],
   "toEn": [
     "Перевод на английский",
     "Translate to English",
-    "翻译成英语"
+    "翻译成英语", "翻譯成英文"
   ],
   "toZh": [
-    "Перевод на китайский",
-    "Translate to Chinese",
-    "翻译成中文"
+    "Перевод на упрощённый китайский",
+    "Translate to Simplified Chinese",
+    "翻译成简体中文", "翻譯成簡體中文"
   ],
   "toRu": [
     "Перевод на русский",
     "Translate to Russian",
-    "翻译成俄语"
+    "翻译成俄语", "翻譯成俄文"
   ],
   "sound": [
     "Звуковые уведомления",
     "Notification sounds",
-    "提示音"
+    "提示音", "通知音效"
   ],
   "list": [
     "Список онлайн",
     "Online users",
-    "在线用户"
+    "在线用户", "線上使用者"
   ],
   "profile": [
     "Нажмите чтобы сменить ник",
     "Edit profile",
-    "编辑个人资料"
+    "编辑个人资料", "編輯個人資料"
   ],
   "loading": [
     "Загрузка…",
     "Loading…",
-    "加载中…"
+    "加载中…", "載入中…"
   ],
   "someone": [
     "Кто-то печатает...",
     "Someone is typing…",
-    "有人正在输入…"
+    "有人正在输入…", "有人正在輸入…"
   ],
   "preview": [
     "Attachment preview",
     "Image preview",
-    "图片预览"
+    "图片预览", "圖片預覽"
   ],
   "attach": [
     "Прикрепить изображение",
     "Attach image",
-    "添加图片"
+    "添加图片", "附加圖片"
   ],
   "emoji": [
     "Вставить эмодзи",
     "Insert emoji",
-    "插入表情"
+    "插入表情", "插入表情符號"
   ],
   "write": [
     "Напишите сообщение...",
     "Write a message…",
-    "输入消息…"
+    "输入消息…", "輸入訊息…"
   ],
   "send": [
     "Отправить сообщение",
     "Send message",
-    "发送消息"
+    "发送消息", "傳送訊息"
   ],
   "online": [
     "Участники в сети",
     "Online",
-    "在线成员"
+    "在线成员", "線上成員"
   ],
   "edit": [
     "Редактирование профиля",
     "Edit profile",
-    "编辑个人资料"
+    "编辑个人资料", "編輯個人資料"
   ],
   "hint": [
     "Вы можете сменить никнейм и стиль аватара в любое время.",
     "Change your nickname or avatar at any time.",
-    "随时更改昵称或头像。"
+    "随时更改昵称或头像。", "隨時都可以變更暱稱或頭像。"
   ],
   "newName": [
     "Новый Никнейм",
     "New nickname",
-    "新昵称"
+    "新昵称", "新暱稱"
   ],
   "nameInput": [
     "Введите никнейм",
     "Enter nickname",
-    "输入昵称"
+    "输入昵称", "輸入暱稱"
   ],
   "icon": [
     "Иконка Аватара",
     "Avatar",
-    "头像"
+    "头像", "頭像"
   ],
   "cancel": [
     "Отмена",
     "Cancel",
-    "取消"
+    "取消", "取消"
   ],
   "save": [
     "Сохранить",
     "Save",
-    "保存"
+    "保存", "儲存"
   ],
   "confirm": [
     "Отправлять текст новых входящих сообщений в MyMemory для перевода?",
     "Send new incoming messages to MyMemory for translation?",
-    "将新收到的消息文本发送到 MyMemory 进行翻译吗？"
+    "将新收到的消息文本发送到 MyMemory 进行翻译吗？", "要將新收到的文字訊息傳送至 MyMemory 進行翻譯嗎？"
   ],
   "error": [
     "Перевод недоступен",
     "Translation unavailable",
-    "翻译暂不可用"
+    "翻译暂不可用", "目前無法翻譯"
   ],
   "you": [
     "(Вы)",
     "(You)",
-    "（你）"
+    "（你）", "（你）"
   ],
   "image": [
     "Изображение",
     "Shared image",
-    "分享的图片"
+    "分享的图片", "分享的圖片"
   ],
-  away: ['АФК', 'AFK', '暂离'],
-  large: ['Фото до 25 МБ, GIF до 10 МБ.', 'Photos up to 25 MB, GIFs up to 10 MB.', '照片上限 25 MB，动图上限 10 MB。'],
-  portraitLimit: ['Фото профиля до 15 МБ.', 'Profile photos up to 15 MB.', '头像上限 15 MB。'],
+  away: ['АФК', 'AFK', '暂离', "暫時離開"],
+  large: ['Фото до 25 МБ, GIF до 10 МБ.', 'Photos up to 25 MB, GIFs up to 10 MB.', '照片上限 25 MB，动图上限 10 MB。', "照片最多 25 MB，GIF 最多 10 MB。"],
+  portraitLimit: ['Фото профиля до 15 МБ.', 'Profile photos up to 15 MB.', '头像上限 15 MB。', "個人頭像照片最多 15 MB。"],
   "typing": [
     "{name} печатает…",
     "{name} is typing…",
-    "{name} 正在输入…"
+    "{name} 正在输入…", "{name} 正在輸入…"
   ],
   "greeting": [
     "👋 Добро пожаловать в Whisper! Поделитесь ссылкой с друзьями.",
     "👋 Welcome to Whisper! Share the link with friends.",
-    "👋 欢迎来到 Whisper！把链接分享给朋友吧。"
+    "👋 欢迎来到 Whisper！把链接分享给朋友吧。", "👋 歡迎使用 Whisper！與好友分享連結吧。"
   ],
   "joined": [
     "✨ {name} в чате",
     "✨ {name} joined the chat",
-    "✨ {name} 加入了聊天"
+    "✨ {name} 加入了聊天", "✨ {name} 加入了聊天"
   ],
   "left": [
     "👋 {name} покидает чат",
     "👋 {name} left the chat",
-    "👋 {name} 离开了聊天"
+    "👋 {name} 离开了聊天", "👋 {name} 已離開聊天"
   ],
   "renamed": [
     "✏️ {name} меняет ник на {next}",
     "✏️ {name} changed their nickname to {next}",
-    "✏️ {name} 将昵称改为 {next}"
+    "✏️ {name} 将昵称改为 {next}", "✏️ {name} 將暱稱改為 {next}"
   ]
 };
-  const languages = ['ru', 'en', 'zh'];
-  let language = localStorage.getItem('whisper_ui') || navigator.language.split('-')[0];
+  const languages = ['ru', 'en', 'zh', 'zh-TW'];
+  const browserLocale = new Intl.Locale(navigator.language);
+  const browserLanguage = browserLocale.language === 'zh' &&
+    (browserLocale.script === 'Hant' || ['TW', 'HK', 'MO'].includes(browserLocale.region))
+    ? 'zh-TW' : browserLocale.language;
+  let language = localStorage.getItem('whisper_ui') || browserLanguage;
   if (!languages.includes(language)) language = 'en';
 
   function t(key, values = {}) {
@@ -389,7 +400,8 @@
   let socket = null;
 
   const archive = document.getElementById('archive');
-  const archiveKey = 'whisper_text_v1';
+  const room = new URLSearchParams(location.search).get('dm') || '';
+  const archiveKey = 'whisper_dm_text_' + room;
   let recent = [];
   let saved = localStorage.getItem(archiveKey) !== null;
   if (saved) {
@@ -555,13 +567,49 @@
         byte => byte.toString(16).padStart(2, '0')).join('');
       localStorage.setItem('whisper_installation', installation);
     }
-    socket = io({ auth: { installation }, reconnectionDelayMax: 2500 });
+    socket = io({ auth: { installation, dm: 1, room }, reconnectionDelayMax: 2500 });
+    const contacts = document.getElementById('contacts');
+    const output = document.getElementById('inviteCode');
+    const error = document.getElementById('dmError');
+    const input = document.getElementById('code');
+    let authorized = false;
+    document.getElementById('dmBack').onclick = () => location.replace('/');
+    document.getElementById('invite').onclick = () => socket.emit('dm:invite');
+    document.getElementById('accept').onsubmit = e => {
+      e.preventDefault();
+      socket.emit('dm:accept', input.value.trim().toLowerCase());
+    };
+    output.onclick = () => output.select();
+    socket.on('dm:code', code => {
+      output.hidden = false;
+      output.value = code;
+      output.select();
+      error.textContent = '';
+    });
+    socket.on('dm:paired', () => {
+      output.hidden = true;
+      output.value = input.value = error.textContent = '';
+    });
+    socket.on('dm:error', () => { error.textContent = t('dmError'); });
+    socket.on('dm:list', pairs => {
+      contacts.replaceChildren();
+      for (const pair of pairs) {
+        const button = document.createElement('button');
+        button.textContent = pair.name + '  ›';
+        button.onclick = () => location.replace('/?dm=' + pair.id);
+        contacts.append(button);
+        if (room === pair.id) {
+          authorized = true;
+          document.getElementById('dmName').textContent = pair.name;
+        }
+      }
+    });
     socket.on('user:identity', ({authorId, now}) => {
       myId = authorId;
       serverOffset = now - Date.now();
       if (translation.value && !translationSince) {
         translationSince = now;
-        localStorage.setItem('whisper_translate_since', String(now));
+        localStorage.setItem('whisper_dm_since', String(now));
       }
     });
 
@@ -614,6 +662,8 @@
     });
 
     socket.on('chat:history', (history) => {
+      if (!authorized) return;
+      document.querySelector('.chat-section').classList.remove('inbox-mode');
       queue.length = 0;
       messagesList.innerHTML = '';
       const present = new Set(history.map(m => m.id));
@@ -676,7 +726,7 @@
 
   // --- Render Messages ---
   // Only replay translations for messages received since the user opted in.
-  let translationSince = Number(localStorage.getItem('whisper_translate_since')) || 0;
+  let translationSince = Number(localStorage.getItem('whisper_dm_since')) || 0;
   const translations = new Map();
   const pending = new WeakMap();
   const queue = [];
@@ -704,26 +754,26 @@
     drain();
   }
   const translation = document.getElementById('translation');
-  translation.value = localStorage.getItem('whisper_translation') || '';
+  translation.value = localStorage.getItem('whisper_dm_translation') || '';
   let generation = 0;
   translation.onchange = () => {
     if (translation.value && !confirm(t('confirm'))) {
-      translation.value = localStorage.getItem('whisper_translation') || '';
+      translation.value = localStorage.getItem('whisper_dm_translation') || '';
       return;
     }
     generation++;
     translationSince = translation.value ? Date.now() + serverOffset : 0;
-    localStorage.setItem('whisper_translate_since', String(translationSince));
+    localStorage.setItem('whisper_dm_since', String(translationSince));
     translations.clear();
     queue.length = 0;
-    localStorage.setItem('whisper_translation', translation.value);
+    localStorage.setItem('whisper_dm_translation', translation.value);
     messagesList.querySelectorAll('.translation').forEach(el => el.remove());
   };
 
   async function translateIncoming(text, message, id) {
     const target = translation.value;
     if (!target || !text) return;
-    // Detect the dominant script among the three supported languages.
+    // Detect the dominant script for the translation source language.
     const scores = [
       ['zh-CN', (text.match(/\p{Script=Han}/gu) || []).length],
       ['ru', (text.match(/\p{Script=Cyrillic}/gu) || []).length],
@@ -886,7 +936,7 @@
     e.preventDefault();
     const text = messageInput.value.trim();
 
-    if (!text && !attachedImageData) return;
+    if (!room || (!text && !attachedImageData)) return;
     if (!socket?.connected) return alert(t('gifOffline'));
 
     socket.emit('chat:send', {

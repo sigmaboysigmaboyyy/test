@@ -31,14 +31,18 @@ function color(value) {
 }
 
 const history = require('./history')(process.env.DATABASE_URL);
-const messages = [];
+const invitations = new Map();
+const sessions = new Map();
+setInterval(() => {
+  for (const [id,entry] of invitations) if (entry.until <= Date.now()) invitations.delete(id);
+},60000).unref();
 
 async function publish(socket, message) {
+  const room = socket.data.room;
+  if (!room) return;
   try {
-    const trimmed = await history.append(message);
-    messages.push(message);
-    messages.splice(0, trimmed);
-    io.emit('chat:message', message);
+    await history.append(message,room);
+    io.to(room).emit('chat:message', message);
   } catch (err) {
     console.error('Could not persist message', err.code);
     socket.emit('chat:save_failed', { text: message.type === 'user' ? message.text : '' });
@@ -56,48 +60,71 @@ function roster() {
   return [...people.values()];
 }
 function broadcastRoster() {
-  // Keep the first argument compatible with clients that only read the online list.
-  io.emit('users:list', roster(), [...awayGrace.keys()]);
+  const people = roster();
+  for (const peer of sessions.values()) {
+    const ids = peer.data.ids;
+    if (!ids) continue;
+    peer.emit('users:list',people.filter(u => ids.includes(u.authorId)),ids.filter(id => awayGrace.has(id)));
+  }
 }
 
-// Keep the greeting out of the saved conversation.
-const welcome = {
-    id: 'sys-welcome',
-    type: 'system',
-    event: 'greeting',
-    text: '👋 Welcome to Whisper Lite — Instant Public Chat! Share the link with friends to chat in real-time.',
-    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    timestamp: Date.now()
-};
+async function inbox(socket) {
+  const me = socket.data.me;
+  const pairs = await history.list(me);
+  socket.emit('dm:list', pairs.map(p => ({id:p.id, name:p.a === me ? p.name_b : p.name_a})));
+}
 
 io.on('connection', (socket) => {
   console.log(`[Connect] Socket connected: ${socket.id}`);
 
   // Never broadcast or store the private installation token.
   const token = socket.handshake.auth?.installation;
-  const authorId = typeof token === 'string' && /^[a-f0-9]{64}$/.test(token)
-    ? createHash('sha256').update(token).digest('hex') : socket.id;
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token) || socket.handshake.auth.dm !== 1) {
+    socket.disconnect(true);
+    return;
+  }
+  const authorId = createHash('sha256').update(token).digest('hex');
+  socket.data.me = authorId;
+  sessions.set(socket.id, socket);
   socket.emit('user:identity', { authorId, now: Date.now() });
-
-  // Send current message history to newly connected client
-  socket.emit('chat:history', [welcome, ...messages]);
-  socket.emit('users:online_count', roster().length);
+  const fail = () => socket.emit('dm:error');
+  socket.on('dm:invite', () => {
+    if (!onlineUsers.has(socket.id)) return;
+    const code = require('node:crypto').randomBytes(12).toString('hex');
+    invitations.set(authorId,{code,until:Date.now()+600000,user:onlineUsers.get(socket.id)});
+    socket.emit('dm:code',code);
+  });
+  socket.on('dm:accept', async code => {
+    const user = onlineUsers.get(socket.id);
+    const invite = [...invitations.values()].find(v => v.code === code && v.until > Date.now());
+    if (!user || !invite || invite.user.authorId === authorId) return fail();
+    invitations.delete(invite.user.authorId);
+    try {
+      await history.pair(user, invite.user);
+      for (const peer of sessions.values()) {
+        if ([authorId,invite.user.authorId].includes(peer.data.me)) {
+          peer.emit('dm:paired');
+          inbox(peer).catch(fail);
+        }
+      }
+    } catch { fail(); }
+  });
 
   socket.on('room:ping', ack => {
     if (typeof ack === 'function') ack();
   });
 
   // User registers nickname on entrance
-  socket.on('user:join', (userData) => {
-    const username = (userData.username || 'Anonymous').trim().slice(0, 25);
+  socket.once('user:join', async (userData) => {
+    const username = String(userData?.username || 'Anonymous').trim().slice(0, 25);
 
     const userObj = {
       socketId: socket.id,
       authorId,
-      away: userData.away === true,
+      away: userData?.away === true,
       username,
-      color: color(userData.color),
-      avatar: avatar(userData.avatar),
+      color: color(userData?.color),
+      avatar: avatar(userData?.avatar),
       joinedAt: Date.now()
     };
 
@@ -108,8 +135,17 @@ io.on('connection', (socket) => {
     // Notify user of successful registration
     socket.emit('user:registered', userObj);
 
-    // Broadcast updated user list to everyone
-    broadcastRoster();
+    try {
+      await inbox(socket);
+      const pair = (await history.list(authorId)).find(p => p.id === socket.handshake.auth.room);
+      if (!pair || !socket.connected) return;
+      socket.data.ids = [pair.a,pair.b];
+      await socket.join(pair.id);
+      const rows = await history.read(pair.id,authorId);
+      socket.data.room = pair.id;
+      socket.emit('chat:history',rows);
+      broadcastRoster();
+    } catch { fail(); }
   });
 
   socket.on('user:away', away => {
@@ -124,7 +160,8 @@ io.on('connection', (socket) => {
     const user = onlineUsers.get(socket.id);
     if (!user) return; // Must be registered
 
-    const text = (data.text || '').trim();
+    if (!data || !socket.data.room) return;
+    const text = String(data.text || '').trim();
     let image = null;
     if (typeof data.image === 'string') {
       const match = /^data:image\/(jpeg|png|gif|webp);base64,/.exec(data.image);
@@ -161,7 +198,8 @@ io.on('connection', (socket) => {
   socket.on('user:typing', (isTyping) => {
     const user = onlineUsers.get(socket.id);
     if (!user) return;
-    socket.broadcast.emit('user:typing_status', {
+    if (!socket.data.room) return;
+    socket.to(socket.data.room).emit('user:typing_status', {
       socketId: socket.id,
       username: user.username,
       isTyping: !!isTyping
@@ -174,7 +212,8 @@ io.on('connection', (socket) => {
     if (!user) return;
 
     const oldName = user.username;
-    const newName = (newProfile.username || oldName).trim().slice(0, 25);
+    if (!newProfile) return;
+    const newName = String(newProfile.username || oldName).trim().slice(0, 25);
     const newColor = color(newProfile.color || user.color);
     const newAvatar = avatar(newProfile.avatar || user.avatar);
 
@@ -201,6 +240,7 @@ io.on('connection', (socket) => {
 
   // Handle disconnect
   socket.on('disconnect', () => {
+    sessions.delete(socket.id);
     const user = onlineUsers.get(socket.id);
     if (!user) return;
     onlineUsers.delete(socket.id);
@@ -218,8 +258,7 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-history.restore().then(restored => {
-  messages.push(...restored);
+history.restore().then(() => {
   server.listen(PORT, () => console.log('Whisper listening on', PORT));
 }).catch(err => {
   console.error('Chat history unavailable. Check DATABASE_URL and database permissions.', err.code);

@@ -1,9 +1,7 @@
-# Shared history
+# Direct messages
 
-Use a dedicated persistent PostgreSQL database. For Render, choose a database in the same region and set DATABASE_URL on the Whisper web service to its internal connection URL. Keep the URL in the environment only. Stage the variable without redeploying the old app if possible. Deploy the history branch only after configuring it. A database that expires will also lose its history.
+Use one Render web service with DATABASE_URL set to its internal PostgreSQL connection string. The server creates whisper_pairs and whisper_dm. It no longer serves the legacy public table. The one-time invitations expire after ten minutes or on restart. Pair membership persists. Only the two paired installation secrets grant access. A copied conversation URL or nickname cannot recover an account. Clearing app data loses access.
 
-The service creates whisper_messages on startup and requires permission to create and update that table. It refuses to start if PostgreSQL is unavailable. A failed save reports an error to the sender. Run one server instance because each process has its own live cache and Socket.IO room.
+Optional migration setting WHISPER_LEGACY_PAIR is a JSON array of three strings identifying the first historical name, its emoji and the second historical name. Configure privately before pairing. A new pairing imports existing messages only when both historical identities uniquely match the participating devices. Other messages stay isolated. Do not place account details or credentials in source control.
 
-History is public to every visitor. The server keeps the latest 150 entries, evicting older entries earlier when encoded attachments and avatars together exceed 16 MiB. This includes nickname changes. No browser archive is uploaded. Existing RAM-only messages cannot be migrated by restarting.
-
-To verify on a disposable database, set DATABASE_URL, run npm ci and npm start, then send a text and a GIF. Stop the service, restart PostgreSQL and start the service again. Check the chat from a fresh browser profile with local history disabled. The messages should appear once in their original order.
+Each DM keeps at most 150 rows and 16 MiB of encoded attachments and avatars. This is server-side access control, not end-to-end encryption. Translation sends incoming text to MyMemory when enabled. Remote GIFs contact their hosts.
