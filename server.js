@@ -1,3 +1,4 @@
+const { createHash } = require('node:crypto');
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -44,7 +45,20 @@ async function publish(socket, message) {
   }
 }
 
-const onlineUsers = new Map(); // socket.id -> { id, username, color, avatar, joinedAt }
+const onlineUsers = new Map(); // active connections by socket ID
+const awayGrace = new Map(); // short network gaps on phones
+function roster() {
+  const people = new Map();
+  for (const {user} of awayGrace.values()) people.set(user.authorId, user);
+  for (const user of onlineUsers.values()) {
+    const other = people.get(user.authorId);
+    if (!other || other.away || !user.away) people.set(user.authorId, user);
+  }
+  return [...people.values()];
+}
+function broadcastRoster() {
+  io.emit('users:list', roster());
+}
 
 // Keep the greeting out of the saved conversation.
 const welcome = {
@@ -59,9 +73,19 @@ const welcome = {
 io.on('connection', (socket) => {
   console.log(`[Connect] Socket connected: ${socket.id}`);
 
+  // Never broadcast or store the private installation token.
+  const token = socket.handshake.auth?.installation;
+  const authorId = typeof token === 'string' && /^[a-f0-9]{64}$/.test(token)
+    ? createHash('sha256').update(token).digest('hex') : socket.id;
+  socket.emit('user:identity', { authorId, now: Date.now() });
+
   // Send current message history to newly connected client
   socket.emit('chat:history', [welcome, ...messages]);
-  socket.emit('users:online_count', onlineUsers.size);
+  socket.emit('users:online_count', roster().length);
+
+  socket.on('room:ping', ack => {
+    if (typeof ack === 'function') ack();
+  });
 
   // User registers nickname on entrance
   socket.on('user:join', (userData) => {
@@ -69,6 +93,7 @@ io.on('connection', (socket) => {
 
     const userObj = {
       socketId: socket.id,
+      authorId,
       away: userData.away === true,
       username,
       color: color(userData.color),
@@ -76,20 +101,22 @@ io.on('connection', (socket) => {
       joinedAt: Date.now()
     };
 
+    clearTimeout(awayGrace.get(authorId)?.timer);
+    awayGrace.delete(authorId);
     onlineUsers.set(socket.id, userObj);
 
     // Notify user of successful registration
     socket.emit('user:registered', userObj);
 
     // Broadcast updated user list to everyone
-    io.emit('users:list', Array.from(onlineUsers.values()));
+    broadcastRoster();
   });
 
   socket.on('user:away', away => {
     const user = onlineUsers.get(socket.id);
     if (!user || typeof away !== 'boolean' || away === user.away) return;
     user.away = away;
-    io.emit('users:presence', { socketId: socket.id, away });
+    broadcastRoster();
   });
 
   // Handle incoming chat message
@@ -117,6 +144,7 @@ io.on('connection', (socket) => {
       id: 'msg-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
       type: 'user',
       socketId: socket.id,
+      authorId,
       username: user.username,
       color: user.color,
       avatar: user.avatar,
@@ -156,7 +184,7 @@ io.on('connection', (socket) => {
     onlineUsers.set(socket.id, user);
 
     socket.emit('user:registered', user);
-    io.emit('users:list', Array.from(onlineUsers.values()));
+    broadcastRoster();
 
     if (oldName !== newName) {
       const sysMsg = {
@@ -173,9 +201,17 @@ io.on('connection', (socket) => {
 
   // Handle disconnect
   socket.on('disconnect', () => {
-    if (onlineUsers.delete(socket.id)) {
-      io.emit('users:list', Array.from(onlineUsers.values()));
+    const user = onlineUsers.get(socket.id);
+    if (!user) return;
+    onlineUsers.delete(socket.id);
+    if (![...onlineUsers.values()].some(u => u.authorId === authorId)) {
+      const timer = setTimeout(() => {
+        awayGrace.delete(authorId);
+        broadcastRoster();
+      }, 120000);
+      awayGrace.set(authorId, {user: {...user, away: true}, timer});
     }
+    broadcastRoster();
     console.log(`[Disconnect] Socket disconnected: ${socket.id}`);
   });
 });

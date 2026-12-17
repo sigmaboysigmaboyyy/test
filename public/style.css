@@ -922,3 +922,5 @@ body { min-height: 100dvh; }
 #gifStatus:empty { display: none; }
 #gifPicker small, #gifStatus { color: #ccd0f0; font-size: 12px; text-align: center; }
 .msg-img.inline-gif { width: min(240px, 53vw); height: min(180px, 40vw); object-fit: contain; margin: 0; }
+.msg-header { flex-wrap: wrap; }
+.msg-header .chat-afk { margin-left: 0; font-weight: 600; }

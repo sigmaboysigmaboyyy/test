@@ -213,7 +213,7 @@
     "Shared image",
     "分享的图片"
   ],
-  away: ['Отошёл', 'Away', '暂离'],
+  away: ['АФК', 'AFK', '暂离'],
   large: ['Фото до 25 МБ, GIF до 10 МБ.', 'Photos up to 25 MB, GIFs up to 10 MB.', '照片上限 25 MB，动图上限 10 MB。'],
   portraitLimit: ['Фото профиля до 15 МБ.', 'Profile photos up to 15 MB.', '头像上限 15 MB。'],
   "typing": [
@@ -407,8 +407,8 @@
 
   function record(batch) {
     const unique = new Map(recent.map(m => [m.id, m]));
-    for (const {id, type, text, username, color, timestamp} of batch) {
-      if (type === 'user' && text) unique.set(id, {id, type, text, username, color, timestamp, avatar: '💬'});
+    for (const {id, type, text, username, color, timestamp, authorId} of batch) {
+      if (type === 'user' && text) unique.set(id, {id, type, text, username, color, timestamp, authorId, avatar: '💬'});
     }
     recent = [...unique.values()].slice(-300);
     if (saved) {
@@ -530,10 +530,39 @@
     connectSocket();
   });
 
+  let myId;
+  let serverOffset = 0;
+  const awayIds = new Set();
+  function mine(message) {
+    return message.authorId ? message.authorId === myId :
+      !!message.socketId && message.socketId === socket.id;
+  }
+  function updateBadges(users) {
+    awayIds.clear();
+    for (const user of users) if (user.away) awayIds.add(user.authorId || user.socketId);
+    for (const el of messagesList.querySelectorAll('.chat-afk')) {
+      el.hidden = !awayIds.has(el.dataset.owner);
+    }
+  }
+
   // Connect to Socket.io backend
   function connectSocket() {
     updateProfileBadge();
-    socket = io();
+    let installation = localStorage.getItem('whisper_installation');
+    if (!installation) {
+      installation = Array.from(crypto.getRandomValues(new Uint8Array(32)),
+        byte => byte.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('whisper_installation', installation);
+    }
+    socket = io({ auth: { installation }, reconnectionDelayMax: 2500 });
+    socket.on('user:identity', ({authorId, now}) => {
+      myId = authorId;
+      serverOffset = now - Date.now();
+      if (translation.value && !translationSince) {
+        translationSince = now;
+        localStorage.setItem('whisper_translate_since', String(now));
+      }
+    });
 
     let away = document.hidden;
     let idleTimer;
@@ -550,6 +579,26 @@
     for (const event of ['visibilitychange', 'pointerdown', 'pointermove', 'keydown', 'wheel', 'input']) {
       document.addEventListener(event, activity, { passive: true, capture: true });
     }
+    let checking = false;
+    function resume() {
+      if (document.hidden) return;
+      activity();
+      if (!socket.connected) socket.connect();
+      else if (!checking) {
+        // A suspended phone may report a connected socket after its transport expired.
+        const id = socket.id;
+        checking = true;
+        socket.timeout(5000).emit('room:ping', error => {
+          checking = false;
+          if (error && !document.hidden && socket.id === id) socket.disconnect().connect();
+        });
+      }
+      retryTranslations();
+    }
+    window.addEventListener('pageshow', resume);
+    window.addEventListener('pagehide', () => setAway(true));
+    window.addEventListener('online', resume);
+    document.addEventListener('visibilitychange', resume);
     activity();
 
     socket.on('connect', () => {
@@ -564,6 +613,7 @@
     });
 
     socket.on('chat:history', (history) => {
+      queue.length = 0;
       messagesList.innerHTML = '';
       const present = new Set(history.map(m => m.id));
       if (saved) recent.filter(m => !present.has(m.id)).forEach(m => {
@@ -586,7 +636,7 @@
       scrollToBottom();
 
       if (msg.type === 'user') {
-        if (msg.socketId === socket.id) {
+        if (mine(msg)) {
           playSendSound();
         } else {
           playReceiveSound();
@@ -594,15 +644,8 @@
       }
     });
 
-    let roster = [];
-    socket.on('users:presence', ({ socketId, away }) => {
-      const user = roster.find(u => u.socketId === socketId);
-      if (!user) return;
-      user.away = away;
-      renderUsersList(roster);
-    });
     socket.on('users:list', (users) => {
-      roster = users;
+      updateBadges(users);
       renderUsersList(users);
     });
 
@@ -631,7 +674,34 @@
   }
 
   // --- Render Messages ---
-  // Opt-in translation for live messages only
+  // Only replay translations for messages received since the user opted in.
+  let translationSince = Number(localStorage.getItem('whisper_translate_since')) || 0;
+  const translations = new Map();
+  const pending = new WeakMap();
+  const queue = [];
+  let running = 0;
+  function drain() {
+    while (running < 3 && queue.length && !document.hidden) {
+      const entry = queue.shift();
+      const {message, version, text, id} = entry;
+      if (!message.isConnected || version !== generation) continue;
+      running++;
+      translateIncoming(text, message, id).finally(() => {
+        running--;
+        drain();
+      });
+    }
+  }
+  function retryTranslations() {
+    for (const el of messagesList.querySelectorAll('.translation[data-label="error"]')) {
+      const job = pending.get(el.closest('.msg-user'));
+      if (job && job.version === generation) {
+        el.remove();
+        queue.push(job);
+      }
+    }
+    drain();
+  }
   const translation = document.getElementById('translation');
   translation.value = localStorage.getItem('whisper_translation') || '';
   let generation = 0;
@@ -641,11 +711,15 @@
       return;
     }
     generation++;
+    translationSince = translation.value ? Date.now() + serverOffset : 0;
+    localStorage.setItem('whisper_translate_since', String(translationSince));
+    translations.clear();
+    queue.length = 0;
     localStorage.setItem('whisper_translation', translation.value);
     messagesList.querySelectorAll('.translation').forEach(el => el.remove());
   };
 
-  async function translateIncoming(text, message) {
+  async function translateIncoming(text, message, id) {
     const target = translation.value;
     if (!target || !text) return;
     // Detect the dominant script among the three supported languages.
@@ -662,7 +736,12 @@
     result.className = 'translation';
     result.lang = target;
     message.querySelector('.msg-bubble').append(result);
-    const timeout = AbortSignal.timeout(12000);
+    if (translations.has(id)) {
+      result.textContent = translations.get(id);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
     try {
       // MyMemory accepts up to 500 UTF-8 bytes per request.
       const chunks = text.match(/[\s\S]{1,125}/gu);
@@ -671,18 +750,21 @@
         if (version !== generation || !message.isConnected) return;
         const params = new URLSearchParams({ q, langpair: source + '|' + target });
         const response = await fetch('https://api.mymemory.translated.net/get?' + params,
-          { signal: timeout, referrerPolicy: 'no-referrer' });
+          { signal: controller.signal, referrerPolicy: 'no-referrer' });
         const data = await response.json();
         if (!response.ok || Number(data.responseStatus) !== 200 ||
             !data.responseData?.translatedText || data.quotaFinished) throw Error();
         parts.push(data.responseData.translatedText);
       }
+      if (version !== generation) return;
       result.textContent = parts.join(' ');
+      translations.set(id, result.textContent);
+      if (translations.size > 300) translations.delete(translations.keys().next().value);
     } catch {
       result.removeAttribute('lang');
       result.dataset.label = 'error';
       result.textContent = t('error');
-    }
+    } finally { clearTimeout(timer); }
     const box = messagesContainer;
     if (box.scrollHeight - box.scrollTop - box.clientHeight < result.offsetHeight + 60) scrollToBottom();
   }
@@ -701,7 +783,7 @@
       return;
     }
 
-    const isSelf = socket && msg.socketId === socket.id;
+    const isSelf = mine(msg);
     const msgEl = document.createElement('div');
     msgEl.className = `msg-user ${isSelf ? 'msg-self' : ''}`;
 
@@ -723,6 +805,14 @@
         </div>
       </div>
     `;
+
+    const badge = document.createElement('span');
+    badge.className = 'away-label chat-afk';
+    badge.dataset.owner = msg.authorId || msg.socketId || '';
+    badge.dataset.label = 'away';
+    badge.textContent = t('away');
+    badge.hidden = !awayIds.has(badge.dataset.owner);
+    msgEl.querySelector('.msg-username').after(badge);
 
     const gif = gifUrl(msg.text);
     if (gif) {
@@ -746,7 +836,13 @@
       }
     }
     messagesList.appendChild(msgEl);
-    if (!gif && live && !isSelf) translateIncoming(msg.text, msgEl);
+    if (!gif && !isSelf && msg.text && translation.value &&
+        (live || (translationSince && msg.timestamp >= translationSince))) {
+      const job = {message: msgEl, text: msg.text, id: msg.id, version: generation};
+      pending.set(msgEl, job);
+      queue.push(job);
+      drain();
+    }
   }
 
   function scrollToBottom() {
@@ -767,7 +863,7 @@
     usersList.innerHTML = '';
 
     users.forEach(u => {
-      const isYou = socket && u.socketId === socket.id;
+      const isYou = mine(u);
       const uEl = document.createElement('div');
       uEl.className = u.away ? 'user-item away' : 'user-item';
       uEl.innerHTML = `
@@ -790,6 +886,7 @@
     const text = messageInput.value.trim();
 
     if (!text && !attachedImageData) return;
+    if (!socket?.connected) return alert(t('gifOffline'));
 
     socket.emit('chat:send', {
       text: text,
