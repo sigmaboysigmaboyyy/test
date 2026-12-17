@@ -46,10 +46,9 @@ async function publish(socket, message) {
 }
 
 const onlineUsers = new Map(); // active connections by socket ID
-const awayGrace = new Map(); // short network gaps on phones
+const awayGrace = new Map(); // author ID -> timer, for message badges only
 function roster() {
   const people = new Map();
-  for (const {user} of awayGrace.values()) people.set(user.authorId, user);
   for (const user of onlineUsers.values()) {
     const other = people.get(user.authorId);
     if (!other || other.away || !user.away) people.set(user.authorId, user);
@@ -57,7 +56,8 @@ function roster() {
   return [...people.values()];
 }
 function broadcastRoster() {
-  io.emit('users:list', roster());
+  // Keep the first argument compatible with clients that only read the online list.
+  io.emit('users:list', roster(), [...awayGrace.keys()]);
 }
 
 // Keep the greeting out of the saved conversation.
@@ -101,7 +101,7 @@ io.on('connection', (socket) => {
       joinedAt: Date.now()
     };
 
-    clearTimeout(awayGrace.get(authorId)?.timer);
+    clearTimeout(awayGrace.get(authorId));
     awayGrace.delete(authorId);
     onlineUsers.set(socket.id, userObj);
 
@@ -204,12 +204,13 @@ io.on('connection', (socket) => {
     const user = onlineUsers.get(socket.id);
     if (!user) return;
     onlineUsers.delete(socket.id);
-    if (![...onlineUsers.values()].some(u => u.authorId === authorId)) {
+    // Legacy socket IDs cannot reconnect under the same identity.
+    if (authorId !== socket.id && ![...onlineUsers.values()].some(u => u.authorId === authorId)) {
       const timer = setTimeout(() => {
         awayGrace.delete(authorId);
         broadcastRoster();
       }, 120000);
-      awayGrace.set(authorId, {user: {...user, away: true}, timer});
+      awayGrace.set(authorId, timer);
     }
     broadcastRoster();
     console.log(`[Disconnect] Socket disconnected: ${socket.id}`);

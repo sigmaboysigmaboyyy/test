@@ -537,8 +537,9 @@
     return message.authorId ? message.authorId === myId :
       !!message.socketId && message.socketId === socket.id;
   }
-  function updateBadges(users) {
+  function updateBadges(users, disconnected = []) {
     awayIds.clear();
+    for (const id of disconnected) awayIds.add(id);
     for (const user of users) if (user.away) awayIds.add(user.authorId || user.socketId);
     for (const el of messagesList.querySelectorAll('.chat-afk')) {
       el.hidden = !awayIds.has(el.dataset.owner);
@@ -644,8 +645,8 @@
       }
     });
 
-    socket.on('users:list', (users) => {
-      updateBadges(users);
+    socket.on('users:list', (users, disconnected) => {
+      updateBadges(users, disconnected);
       renderUsersList(users);
     });
 
