@@ -27,6 +27,7 @@
           <option value="ru">Русский</option>
           <option value="en">English</option>
           <option value="zh">简体中文</option>
+          <option value="zh-TW">繁體中文（台灣）</option>
         </select>
         <h2 data-label="welcome">Добро пожаловать!</h2>
         <p data-label="intro">Выберите ваш никнейм и аватар, чтобы начать переписку без регистрации.</p>
@@ -114,11 +115,13 @@
           <option value="ru">Русский</option>
           <option value="en">English</option>
           <option value="zh">简体中文</option>
+          <option value="zh-TW">繁體中文（台灣）</option>
         </select>
       <select id="translation" aria-label="Автоперевод новых сообщений" data-aria-label="translate">
         <option value="" data-label="off">Перевод выключен</option>
         <option value="en" data-label="toEn">Перевод на английский</option>
-        <option value="zh-CN" data-label="toZh">Перевод на китайский</option>
+        <option value="zh-CN" data-label="toZh">Перевод на упрощённый китайский</option>
+        <option value="zh-TW" data-label="toZhTw">Перевод на традиционный китайский (Тайвань)</option>
         <option value="ru" data-label="toRu">Перевод на русский</option>
       </select>
     </div>
@@ -250,6 +253,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="app.js?v=dm1"></script>
+  <script src="app.js?v=dm2"></script>
 </body>
 </html>
