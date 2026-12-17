@@ -186,7 +186,7 @@
 
     socket.on('chat:history', (history) => {
       messagesList.innerHTML = '';
-      history.forEach(renderMessage);
+      history.forEach(msg => renderMessage(msg, false));
       scrollToBottom();
     });
 
@@ -229,7 +229,59 @@
   }
 
   // --- Render Messages ---
-  function renderMessage(msg) {
+  // Opt-in translation for live messages only
+  const translation = document.getElementById('translation');
+  translation.value = localStorage.getItem('whisper_translation') || '';
+  let generation = 0;
+  translation.onchange = () => {
+    if (translation.value && !confirm(
+      'Текст новых входящих сообщений будет отправляться в MyMemory для перевода. Продолжить?\nSend new incoming text to MyMemory for translation?'
+    )) {
+      translation.value = localStorage.getItem('whisper_translation') || '';
+      return;
+    }
+    generation++;
+    localStorage.setItem('whisper_translation', translation.value);
+    messagesList.querySelectorAll('.translation').forEach(el => el.remove());
+  };
+
+  async function translateIncoming(text, message) {
+    const target = translation.value;
+    if (!target || !text) return;
+    const source = target === 'ru' ? 'en' : 'ru';
+    const russian = (text.match(/[а-яё]/gi) || []).length;
+    const english = (text.match(/[a-z]/gi) || []).length;
+    if (source === 'ru' ? russian <= english : english <= russian) return;
+
+    const version = generation;
+    const result = document.createElement('div');
+    result.className = 'translation';
+    result.lang = target;
+    message.querySelector('.msg-bubble').append(result);
+    const timeout = AbortSignal.timeout(12000);
+    try {
+      // MyMemory accepts up to 500 UTF-8 bytes per request.
+      const chunks = text.match(/[\s\S]{1,125}/gu);
+      const parts = [];
+      for (const q of chunks) {
+        if (version !== generation || !message.isConnected) return;
+        const params = new URLSearchParams({ q, langpair: source + '|' + target });
+        const response = await fetch('https://api.mymemory.translated.net/get?' + params,
+          { signal: timeout, referrerPolicy: 'no-referrer' });
+        const data = await response.json();
+        if (!response.ok || Number(data.responseStatus) !== 200 ||
+            !data.responseData?.translatedText || data.quotaFinished) throw Error();
+        parts.push(data.responseData.translatedText);
+      }
+      result.textContent = parts.join(' ');
+    } catch {
+      result.textContent = target === 'ru' ? 'Перевод недоступен' : 'Translation unavailable';
+    }
+    const box = messagesContainer;
+    if (box.scrollHeight - box.scrollTop - box.clientHeight < result.offsetHeight + 60) scrollToBottom();
+  }
+
+  function renderMessage(msg, live = true) {
     if (msg.type === 'system') {
       const sysEl = document.createElement('div');
       sysEl.className = 'msg-system';
@@ -262,6 +314,7 @@
     `;
 
     messagesList.appendChild(msgEl);
+    if (live && !isSelf) translateIncoming(msg.text, msgEl);
   }
 
   function scrollToBottom() {

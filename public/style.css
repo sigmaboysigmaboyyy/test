@@ -799,3 +799,50 @@ input[type="text"]:focus {
     max-width: 90%;
   }
 }
+
+#translation {
+  background: #181c35;
+  color: #eee;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  height: 38px;
+  padding: 0 6px;
+}
+.translation:not(:empty) {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--panel-border);
+  color: #bfcaff;
+}
+body { min-height: 100dvh; }
+.app-wrapper { height: 100dvh; width: 100%; }
+.modal-card { max-height: 94dvh; overflow-y: auto; }
+.chat-section, .msg-content, .input-wrapper, input[type=text] { min-width: 0; }
+.msg-bubble, .msg-header, .msg-system { overflow-wrap: anywhere; }
+.msg-img { max-width: min(100%, 300px); }
+.header-center { display: none; }
+@media (min-width: 980px) {
+  .header-center { display: block; }
+}
+@media (max-width: 768px) {
+  .app-header { padding: 0 8px; height: 56px; }
+  .header-right { gap: 5px; }
+  .live-pill, .user-name { display: none; }
+  .user-profile-badge { padding: 4px; }
+  #btnToggleUsers { width: auto; padding: 0 6px; }
+  .messages-container { padding: 12px 8px; }
+  .chat-input-bar { gap: 3px; padding: 8px 6px max(8px, env(safe-area-inset-bottom)); }
+  .input-wrapper { padding: 8px; }
+  textarea, input[type=text] { font-size: 16px; }
+  .modal-card { padding: 16px; width: 95%; }
+  .color-picker-list { flex-wrap: wrap; }
+  .avatar-grid { grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); }
+}
+@media (max-width: 510px) {
+  .logo-text { display: none; }
+  #translation { width: 112px; }
+}
+@media (max-width: 355px) {
+  .header-left { display: none; }
+  .header-right { width: 100%; justify-content: space-between; }
+}

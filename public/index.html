@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
   <title>Whisper — Instant Public Chat</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -91,6 +91,11 @@
       </div>
 
       <div class="header-right">
+        <select id="translation" aria-label="Автоперевод новых сообщений" title="Перевод новых сообщений">
+          <option value="">Перевод выкл.</option>
+          <option value="ru">EN → RU</option>
+          <option value="en">RU → EN</option>
+        </select>
         <button type="button" id="btnToggleSound" class="icon-btn" title="Звуковые уведомления">
           <span id="soundIcon">🔔</span>
         </button>
