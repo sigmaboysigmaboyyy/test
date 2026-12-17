@@ -28,39 +28,38 @@ function color(value) {
   return typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value) ? value : '#6366f1';
 }
 
-// In-memory data store
-const MAX_HISTORY = 150;
+const history = require('./history')(process.env.DATABASE_URL);
 const messages = [];
-function remember(message) {
-  messages.push(message);
-  let size = 0;
-  for (let i = messages.length - 1; i >= 0; i--) {
-    size += (messages[i].image?.length || 0) + (messages[i].avatar?.length || 0);
-    if (size > 16 * 1024 * 1024 || messages.length - i > MAX_HISTORY) {
-      messages.splice(0, i + 1);
-      break;
-    }
+
+async function publish(socket, message) {
+  try {
+    const trimmed = await history.append(message);
+    messages.push(message);
+    messages.splice(0, trimmed);
+    io.emit('chat:message', message);
+  } catch (err) {
+    console.error('Could not persist message', err.code);
+    socket.emit('chat:save_failed', { text: message.type === 'user' ? message.text : '' });
   }
 }
+
 const onlineUsers = new Map(); // socket.id -> { id, username, color, avatar, joinedAt }
 
-// Pre-fill welcoming message if empty
-if (messages.length === 0) {
-  messages.push({
+// Keep the greeting out of the saved conversation.
+const welcome = {
     id: 'sys-welcome',
     type: 'system',
     event: 'greeting',
     text: '👋 Welcome to Whisper Lite — Instant Public Chat! Share the link with friends to chat in real-time.',
     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     timestamp: Date.now()
-  });
-}
+};
 
 io.on('connection', (socket) => {
   console.log(`[Connect] Socket connected: ${socket.id}`);
 
   // Send current message history to newly connected client
-  socket.emit('chat:history', messages);
+  socket.emit('chat:history', [welcome, ...messages]);
   socket.emit('users:online_count', onlineUsers.size);
 
   // User registers nickname on entrance
@@ -126,9 +125,7 @@ io.on('connection', (socket) => {
       timestamp: Date.now()
     };
 
-    remember(msgObj);
-
-    io.emit('chat:message', msgObj);
+    publish(socket, msgObj);
   });
 
   // Handle typing indicator
@@ -169,8 +166,7 @@ io.on('connection', (socket) => {
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         timestamp: Date.now()
       };
-      remember(sysMsg);
-      io.emit('chat:message', sysMsg);
+      publish(socket, sysMsg);
     }
   });
 
@@ -184,6 +180,10 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(`🚀 Whisper Lite Chat running on http://localhost:${PORT}`);
+history.restore().then(restored => {
+  messages.push(...restored);
+  server.listen(PORT, () => console.log('Whisper listening on', PORT));
+}).catch(err => {
+  console.error('Chat history unavailable. Check DATABASE_URL and database permissions.', err.code);
+  process.exit(1);
 });

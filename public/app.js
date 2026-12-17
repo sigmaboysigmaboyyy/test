@@ -4,6 +4,7 @@
   const labels = {
     photo: ['Загрузить фото', 'Upload photo', '上传照片'],
     archive: ['Хранить до 300 текстовых сообщений в этом браузере. Отключение удалит копию.', 'Keep up to 300 text messages in this browser. Turn off and save to erase the copy.', '在此浏览器保存最多 300 条文字消息。关闭并保存即可删除本地副本。'],
+    saveFailed: ['Сообщение не сохранено. Отправьте ещё раз.', 'Message could not be saved. Please resend.', '消息未保存，请重新发送。'],
     storageError: ['Не удалось сохранить историю', 'Could not save local history', '无法保存本地记录'],
     uploadGif: ['Загрузить GIF (до 10 МБ)', 'Upload GIF (up to 10 MB)', '上传动图（最大 10 MB）'],
     findGif: ['Найти GIF на GIPHY ↗', 'Find GIFs on GIPHY ↗', '在 GIPHY 上搜索动图 ↗'],
@@ -568,6 +569,11 @@
       record(history);
       history.forEach(msg => renderMessage(msg, false));
       scrollToBottom();
+    });
+
+    socket.on('chat:save_failed', ({ text }) => {
+      if (!messageInput.value) messageInput.value = text;
+      alert(t('saveFailed'));
     });
 
     socket.on('chat:message', (msg) => {
