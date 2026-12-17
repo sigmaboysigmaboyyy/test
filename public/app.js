@@ -7,9 +7,11 @@
     saveFailed: ['Сообщение не сохранено. Отправьте ещё раз.', 'Message could not be saved. Please resend.', '消息未保存，请重新发送。'],
     storageError: ['Не удалось сохранить историю', 'Could not save local history', '无法保存本地记录'],
     uploadGif: ['Загрузить GIF (до 10 МБ)', 'Upload GIF (up to 10 MB)', '上传动图（最大 10 MB）'],
-    findGif: ['Найти GIF на GIPHY ↗', 'Find GIFs on GIPHY ↗', '在 GIPHY 上搜索动图 ↗'],
-    pasteGif: ['Отправьте ссылку на GIF отдельным сообщением.', 'Paste a GIF link as its own message.', '请单独发送动图链接。'],
-    loadGif: ['Показать GIF с GIPHY', 'Load GIF from GIPHY', '加载 GIPHY 动图'],
+    findGif: ['Поиск GIF', 'Search GIFs', '搜索动图'],
+    gifBusy: ['Поиск…', 'Searching…', '搜索中…'],
+    gifEmpty: ['Нет GIF. Попробуйте другой запрос.', 'No GIFs found. Try another search.', '没有动图，请换个关键词。'],
+    gifError: ['Не удалось загрузить GIF. Попробуйте ещё раз.', 'Could not load GIFs. Try again.', '动图加载失败，请重试。'],
+    gifOffline: ['Дождитесь подключения', 'Wait for chat to reconnect', '请等待重新连接'],
     badFile: ['Не удалось открыть изображение', 'Unable to open image', '无法打开图片'],
   "title": [
     "Whisper — Общий чат",
@@ -419,6 +421,8 @@
     if (!text || /\s/.test(text)) return;
     try {
       const url = new URL(text);
+      if (/^https:\/\/nekos\.best\/api\/v2\/[a-z]+\/[a-z0-9-]+\.gif$/i.test(text) ||
+          /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/[a-f0-9]\/[a-f0-9]{2}\/[^/?#]+\.gif$/i.test(text)) return text;
       if (url.protocol !== 'https:' || !/^(?:(?:www|media\d*|i)\.)?giphy\.com$/.test(url.hostname)) return;
       const match = url.pathname.match(/^\/(?:gifs|stickers)\/(?:[^/]*-)?([a-zA-Z0-9]+)\/?$/)
         || url.pathname.match(/^\/media\/(?:[^/]+\/)?([a-zA-Z0-9]+)\/[^/]+\.gif$/);
@@ -722,21 +726,24 @@
 
     const gif = gifUrl(msg.text);
     if (gif) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'btn-secondary';
-      button.dataset.label = 'loadGif';
-      button.textContent = t('loadGif');
-      button.onclick = () => {
-        const img = new Image();
-        img.referrerPolicy = 'no-referrer';
-        img.className = 'msg-img';
-        img.alt = 'GIF';
-        img.onload = () => button.replaceWith(img);
-        img.onerror = () => alert(t('badFile'));
-        img.src = gif;
-      };
-      msgEl.querySelector('.msg-bubble').prepend(button);
+      const bubble = msgEl.querySelector('.msg-bubble');
+      const img = new Image();
+      img.referrerPolicy = 'no-referrer';
+      img.loading = 'lazy';
+      img.className = 'msg-img inline-gif';
+      img.alt = 'GIF';
+      img.onerror = () => img.replaceWith(document.createTextNode(msg.text));
+      img.src = gif;
+      bubble.replaceChildren(img);
+      if (msg.image) bubble.insertAdjacentHTML('beforeend', imgHTML);
+      if (gif.startsWith('https://upload.wikimedia.org/')) {
+        const credit = document.createElement('a');
+        credit.href = 'https://commons.wikimedia.org/wiki/File:' + gif.split('/').pop();
+        credit.textContent = 'Wikimedia Commons ↗';
+        credit.rel = 'noreferrer';
+        credit.style.color = 'inherit';
+        bubble.append(credit);
+      }
     }
     messagesList.appendChild(msgEl);
     if (!gif && live && !isSelf) translateIncoming(msg.text, msgEl);
@@ -829,8 +836,69 @@
 
   const gifButton = document.getElementById('btnGif');
   const gifPicker = document.getElementById('gifPicker');
+  const gifSearch = document.getElementById('gifSearch');
+  const gifResults = document.getElementById('gifResults');
+  const gifStatus = document.getElementById('gifStatus');
+  let searchTimer, searchRequest;
+  function searchGifs(delay = 0) {
+    clearTimeout(searchTimer);
+    searchRequest?.abort();
+    const request = searchRequest = new AbortController();
+    gifResults.replaceChildren();
+    gifStatus.textContent = t('gifBusy');
+    searchTimer = setTimeout(async () => {
+      try {
+        const q = gifSearch.value.trim() || 'happy';
+        const response = await fetch('/api/gifs?q=' + encodeURIComponent(q), {signal:request.signal});
+        if (!response.ok) throw Error();
+        const urls = (await response.json()).map(gifUrl).filter(Boolean);
+        if (request.signal.aborted) return;
+        gifStatus.textContent = urls.length ? '' : t('gifEmpty');
+        for (const url of urls) {
+          const tile = document.createElement('button');
+          tile.type = 'button';
+          const image = new Image();
+          image.referrerPolicy = 'no-referrer';
+          image.loading = 'lazy';
+          image.alt = q + ' GIF';
+          image.onerror = () => {
+            tile.remove();
+            if (!request.signal.aborted && !gifResults.childElementCount) gifStatus.textContent = t('gifError');
+          };
+          image.src = url;
+          tile.append(image);
+          tile.onclick = () => {
+            if (!socket?.connected) return alert(t('gifOffline'));
+            socket.emit('chat:send', {text:url});
+            showGifs(false);
+          };
+          gifResults.append(tile);
+        }
+        gifResults.scrollTop = 0;
+      } catch {
+        if (!request.signal.aborted) gifStatus.textContent = t('gifError');
+      }
+    }, delay);
+  }
+  for (const [icon,tag] of Object.entries({'😂':'laugh','🥰':'hug','😢':'cry','😡':'angry','👋':'wave','💃':'dance','😮':'shocked'})) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.textContent = icon;
+    chip.onclick = () => { gifSearch.value = tag; searchGifs(); };
+    document.getElementById('gifTags').append(chip);
+  }
+  gifSearch.oninput = event => { if (!event.isComposing) searchGifs(450); };
+  gifSearch.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing) { gifSearch.blur(); searchGifs(); }
+  };
   function showGifs(open) {
     gifPicker.classList.toggle('hidden', !open);
+    if (open) searchGifs();
+    else {
+      clearTimeout(searchTimer);
+      searchRequest?.abort();
+      gifResults.replaceChildren();
+    }
     gifButton.setAttribute('aria-expanded', String(open));
   }
   gifButton.onclick = () => showGifs(gifPicker.classList.contains('hidden'));

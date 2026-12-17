@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=emoji3">
+  <link rel="stylesheet" href="style.css?v=gifsearch1">
 </head>
 <body>
   <!-- Background Glow FX -->
@@ -152,9 +152,12 @@
 
         <!-- Emoji Bar Dropdown -->
         <div id="gifPicker" class="emoji-picker-popover hidden">
+          <input type="search" id="gifSearch" maxlength="64" autocomplete="off" enterkeyhint="search" data-placeholder="findGif" data-aria-label="findGif">
+          <div id="gifTags"></div>
+          <div id="gifStatus" role="status"></div>
+          <div id="gifResults"></div>
+          <small>nekos.best · Wikimedia Commons</small>
           <button type="button" class="btn-secondary" id="uploadGif" data-label="uploadGif"></button>
-          <a href="https://giphy.com/" target="_blank" rel="noopener noreferrer" data-label="findGif"></a>
-          <p data-label="pasteGif"></p>
         </div>
         <div id="emojiPicker" class="emoji-picker-popover hidden">
           <div class="emoji-tabs"></div>
@@ -237,6 +240,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="app.js?v=emoji3"></script>
+  <script src="app.js?v=gifsearch1"></script>
 </body>
 </html>

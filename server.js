@@ -16,6 +16,7 @@ const io = new Server(server, {
 
 app.use(cors());
 app.use(express.json());
+app.get('/api/gifs', require('./gifs'));
 app.use(express.static(path.join(__dirname, 'public')));
 
 function avatar(value) {
