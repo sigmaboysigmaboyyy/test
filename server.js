@@ -62,19 +62,6 @@ io.on('connection', (socket) => {
 
     // Broadcast updated user list to everyone
     io.emit('users:list', Array.from(onlineUsers.values()));
-
-    // System message in chat feed
-    const sysMsg = {
-      id: 'sys-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
-      type: 'system',
-      event: 'joined', name: username,
-      text: `✨ ${username} joined the chat`,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      timestamp: Date.now()
-    };
-    messages.push(sysMsg);
-    if (messages.length > MAX_HISTORY) messages.shift();
-    io.emit('chat:message', sysMsg);
   });
 
   // Handle incoming chat message
@@ -152,22 +139,8 @@ io.on('connection', (socket) => {
 
   // Handle disconnect
   socket.on('disconnect', () => {
-    const user = onlineUsers.get(socket.id);
-    if (user) {
-      onlineUsers.delete(socket.id);
+    if (onlineUsers.delete(socket.id)) {
       io.emit('users:list', Array.from(onlineUsers.values()));
-
-      const sysMsg = {
-        id: 'sys-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
-        type: 'system',
-        event: 'left', name: user.username,
-        text: `👋 ${user.username} left the chat`,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        timestamp: Date.now()
-      };
-      messages.push(sysMsg);
-      if (messages.length > MAX_HISTORY) messages.shift();
-      io.emit('chat:message', sysMsg);
     }
     console.log(`[Disconnect] Socket disconnected: ${socket.id}`);
   });
