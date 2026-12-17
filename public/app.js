@@ -2,6 +2,12 @@
   'use strict';
 
   const labels = {
+    inbox: ['‹ Чаты','‹ Chats','‹ 消息'],
+    dmHelp: ['Передайте код другу лично. Он действует 10 минут и только один раз. Доступ привязан к этому браузеру или приложению.', 'Share your single-use code privately. It expires in 10 minutes. Chats are tied to this browser or app.', '请私下分享一次性邀请码，10 分钟内有效。聊天绑定当前浏览器或应用。'],
+    invite: ['Создать код','Create invite code','生成邀请码'],
+    code: ['Код друга','Friend’s invite code','好友邀请码'],
+    add: ['Добавить','Add','添加'],
+    dmError: ['Не удалось подключиться. Проверьте код.', 'Could not connect. Check the code and try again.', '连接失败，请检查邀请码。'],
     photo: ['Загрузить фото', 'Upload photo', '上传照片'],
     archive: ['Хранить до 300 текстовых сообщений в этом браузере. Отключение удалит копию.', 'Keep up to 300 text messages in this browser. Turn off and save to erase the copy.', '在此浏览器保存最多 300 条文字消息。关闭并保存即可删除本地副本。'],
     saveFailed: ['Сообщение не сохранено. Отправьте ещё раз.', 'Message could not be saved. Please resend.', '消息未保存，请重新发送。'],
@@ -14,9 +20,9 @@
     gifOffline: ['Дождитесь подключения', 'Wait for chat to reconnect', '请等待重新连接'],
     badFile: ['Не удалось открыть изображение', 'Unable to open image', '无法打开图片'],
   "title": [
-    "Whisper — Общий чат",
-    "Whisper — Public chat",
-    "Whisper — 公共聊天室"
+    "Whisper — Личные сообщения",
+    "Whisper — Direct messages",
+    "Whisper — 私信"
   ],
   "language": [
     "Язык интерфейса",
@@ -29,7 +35,7 @@
     "欢迎！"
   ],
   "intro": [
-    "Выберите ваш никнейм и аватар, чтобы войти в общий чат без регистрации.",
+    "Выберите ваш никнейм и аватар, чтобы начать переписку без регистрации.",
     "Choose a nickname and avatar to join without signing up.",
     "选择昵称和头像，无需注册即可加入聊天。"
   ],
@@ -74,9 +80,9 @@
     "在线"
   ],
   "channel": [
-    "🌐 Общий Канал",
-    "🌐 Public chat",
-    "🌐 公共聊天"
+    "Личные сообщения",
+    "Direct messages",
+    "私信"
   ],
   "translate": [
     "Автоперевод новых сообщений",
@@ -389,7 +395,8 @@
   let socket = null;
 
   const archive = document.getElementById('archive');
-  const archiveKey = 'whisper_text_v1';
+  const room = new URLSearchParams(location.search).get('dm') || '';
+  const archiveKey = 'whisper_dm_text_' + room;
   let recent = [];
   let saved = localStorage.getItem(archiveKey) !== null;
   if (saved) {
@@ -555,13 +562,49 @@
         byte => byte.toString(16).padStart(2, '0')).join('');
       localStorage.setItem('whisper_installation', installation);
     }
-    socket = io({ auth: { installation }, reconnectionDelayMax: 2500 });
+    socket = io({ auth: { installation, dm: 1, room }, reconnectionDelayMax: 2500 });
+    const contacts = document.getElementById('contacts');
+    const output = document.getElementById('inviteCode');
+    const error = document.getElementById('dmError');
+    const input = document.getElementById('code');
+    let authorized = false;
+    document.getElementById('dmBack').onclick = () => location.replace('/');
+    document.getElementById('invite').onclick = () => socket.emit('dm:invite');
+    document.getElementById('accept').onsubmit = e => {
+      e.preventDefault();
+      socket.emit('dm:accept', input.value.trim().toLowerCase());
+    };
+    output.onclick = () => output.select();
+    socket.on('dm:code', code => {
+      output.hidden = false;
+      output.value = code;
+      output.select();
+      error.textContent = '';
+    });
+    socket.on('dm:paired', () => {
+      output.hidden = true;
+      output.value = input.value = error.textContent = '';
+    });
+    socket.on('dm:error', () => { error.textContent = t('dmError'); });
+    socket.on('dm:list', pairs => {
+      contacts.replaceChildren();
+      for (const pair of pairs) {
+        const button = document.createElement('button');
+        button.textContent = pair.name + '  ›';
+        button.onclick = () => location.replace('/?dm=' + pair.id);
+        contacts.append(button);
+        if (room === pair.id) {
+          authorized = true;
+          document.getElementById('dmName').textContent = pair.name;
+        }
+      }
+    });
     socket.on('user:identity', ({authorId, now}) => {
       myId = authorId;
       serverOffset = now - Date.now();
       if (translation.value && !translationSince) {
         translationSince = now;
-        localStorage.setItem('whisper_translate_since', String(now));
+        localStorage.setItem('whisper_dm_since', String(now));
       }
     });
 
@@ -614,6 +657,8 @@
     });
 
     socket.on('chat:history', (history) => {
+      if (!authorized) return;
+      document.querySelector('.chat-section').classList.remove('inbox-mode');
       queue.length = 0;
       messagesList.innerHTML = '';
       const present = new Set(history.map(m => m.id));
@@ -676,7 +721,7 @@
 
   // --- Render Messages ---
   // Only replay translations for messages received since the user opted in.
-  let translationSince = Number(localStorage.getItem('whisper_translate_since')) || 0;
+  let translationSince = Number(localStorage.getItem('whisper_dm_since')) || 0;
   const translations = new Map();
   const pending = new WeakMap();
   const queue = [];
@@ -704,19 +749,19 @@
     drain();
   }
   const translation = document.getElementById('translation');
-  translation.value = localStorage.getItem('whisper_translation') || '';
+  translation.value = localStorage.getItem('whisper_dm_translation') || '';
   let generation = 0;
   translation.onchange = () => {
     if (translation.value && !confirm(t('confirm'))) {
-      translation.value = localStorage.getItem('whisper_translation') || '';
+      translation.value = localStorage.getItem('whisper_dm_translation') || '';
       return;
     }
     generation++;
     translationSince = translation.value ? Date.now() + serverOffset : 0;
-    localStorage.setItem('whisper_translate_since', String(translationSince));
+    localStorage.setItem('whisper_dm_since', String(translationSince));
     translations.clear();
     queue.length = 0;
-    localStorage.setItem('whisper_translation', translation.value);
+    localStorage.setItem('whisper_dm_translation', translation.value);
     messagesList.querySelectorAll('.translation').forEach(el => el.remove());
   };
 
@@ -886,7 +931,7 @@
     e.preventDefault();
     const text = messageInput.value.trim();
 
-    if (!text && !attachedImageData) return;
+    if (!room || (!text && !attachedImageData)) return;
     if (!socket?.connected) return alert(t('gifOffline'));
 
     socket.emit('chat:send', {
