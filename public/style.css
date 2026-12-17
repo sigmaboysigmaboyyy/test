@@ -800,7 +800,7 @@ input[type="text"]:focus {
   }
 }
 
-#translation {
+#translation, .language {
   background: #181c35;
   color: #eee;
   border: 1px solid var(--panel-border);
@@ -840,9 +840,22 @@ body { min-height: 100dvh; }
 }
 @media (max-width: 510px) {
   .logo-text { display: none; }
-  #translation { width: 112px; }
 }
 @media (max-width: 355px) {
   .header-left { display: none; }
   .header-right { width: 100%; justify-content: space-between; }
+}
+.languages {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 8px;
+  background: var(--panel-bg);
+  border-bottom: 1px solid var(--panel-border);
+}
+.languages select { min-width: 0; }
+.language { flex-shrink: 0; }
+.modal-header .language { display: block; margin: 0 auto 12px; }
+@media (max-width: 390px) {
+  .languages select { font-size: 12px; padding: 0 2px; }
 }

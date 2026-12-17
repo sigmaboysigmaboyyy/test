@@ -1,6 +1,266 @@
 (function() {
   'use strict';
 
+  const labels = {
+  "title": [
+    "Whisper — Общий чат",
+    "Whisper — Public chat",
+    "Whisper — 公共聊天室"
+  ],
+  "language": [
+    "Язык интерфейса",
+    "Interface language",
+    "界面语言"
+  ],
+  "welcome": [
+    "Добро пожаловать!",
+    "Welcome!",
+    "欢迎！"
+  ],
+  "intro": [
+    "Выберите ваш никнейм и аватар, чтобы войти в общий чат без регистрации.",
+    "Choose a nickname and avatar to join without signing up.",
+    "选择昵称和头像，无需注册即可加入聊天。"
+  ],
+  "nickname": [
+    "Ваш Никнейм",
+    "Nickname",
+    "昵称"
+  ],
+  "example": [
+    "Например: CyberNinja",
+    "Example: CyberNinja",
+    "例如：小星星"
+  ],
+  "generate": [
+    "Сгенерировать случайный ник",
+    "Generate a nickname",
+    "生成随机昵称"
+  ],
+  "random": [
+    "🎲 Случайный",
+    "🎲 Random",
+    "🎲 随机"
+  ],
+  "avatar": [
+    "Выберите Аватар-Иконку",
+    "Choose an avatar",
+    "选择头像"
+  ],
+  "color": [
+    "Цвет Аватара",
+    "Avatar color",
+    "头像颜色"
+  ],
+  "enter": [
+    "Войти в Чат 🚀",
+    "Join chat 🚀",
+    "进入聊天 🚀"
+  ],
+  "live": [
+    "В СЕТИ",
+    "LIVE",
+    "在线"
+  ],
+  "channel": [
+    "🌐 Общий Канал",
+    "🌐 Public chat",
+    "🌐 公共聊天"
+  ],
+  "translate": [
+    "Автоперевод новых сообщений",
+    "Auto-translate new messages",
+    "自动翻译新消息"
+  ],
+  "off": [
+    "Перевод выключен",
+    "Translation off",
+    "关闭翻译"
+  ],
+  "toEn": [
+    "Перевод на английский",
+    "Translate to English",
+    "翻译成英语"
+  ],
+  "toZh": [
+    "Перевод на китайский",
+    "Translate to Chinese",
+    "翻译成中文"
+  ],
+  "toRu": [
+    "Перевод на русский",
+    "Translate to Russian",
+    "翻译成俄语"
+  ],
+  "sound": [
+    "Звуковые уведомления",
+    "Notification sounds",
+    "提示音"
+  ],
+  "list": [
+    "Список онлайн",
+    "Online users",
+    "在线用户"
+  ],
+  "profile": [
+    "Нажмите чтобы сменить ник",
+    "Edit profile",
+    "编辑个人资料"
+  ],
+  "loading": [
+    "Загрузка…",
+    "Loading…",
+    "加载中…"
+  ],
+  "someone": [
+    "Кто-то печатает...",
+    "Someone is typing…",
+    "有人正在输入…"
+  ],
+  "preview": [
+    "Attachment preview",
+    "Image preview",
+    "图片预览"
+  ],
+  "attach": [
+    "Прикрепить изображение",
+    "Attach image",
+    "添加图片"
+  ],
+  "emoji": [
+    "Вставить эмодзи",
+    "Insert emoji",
+    "插入表情"
+  ],
+  "write": [
+    "Напишите сообщение...",
+    "Write a message…",
+    "输入消息…"
+  ],
+  "send": [
+    "Отправить сообщение",
+    "Send message",
+    "发送消息"
+  ],
+  "online": [
+    "Участники в сети",
+    "Online",
+    "在线成员"
+  ],
+  "edit": [
+    "Редактирование профиля",
+    "Edit profile",
+    "编辑个人资料"
+  ],
+  "hint": [
+    "Вы можете сменить никнейм и стиль аватара в любое время.",
+    "Change your nickname or avatar at any time.",
+    "随时更改昵称或头像。"
+  ],
+  "newName": [
+    "Новый Никнейм",
+    "New nickname",
+    "新昵称"
+  ],
+  "nameInput": [
+    "Введите никнейм",
+    "Enter nickname",
+    "输入昵称"
+  ],
+  "icon": [
+    "Иконка Аватара",
+    "Avatar",
+    "头像"
+  ],
+  "cancel": [
+    "Отмена",
+    "Cancel",
+    "取消"
+  ],
+  "save": [
+    "Сохранить",
+    "Save",
+    "保存"
+  ],
+  "confirm": [
+    "Отправлять текст новых входящих сообщений в MyMemory для перевода?",
+    "Send new incoming messages to MyMemory for translation?",
+    "将新收到的消息文本发送到 MyMemory 进行翻译吗？"
+  ],
+  "error": [
+    "Перевод недоступен",
+    "Translation unavailable",
+    "翻译暂不可用"
+  ],
+  "you": [
+    "(Вы)",
+    "(You)",
+    "（你）"
+  ],
+  "image": [
+    "Изображение",
+    "Shared image",
+    "分享的图片"
+  ],
+  "large": [
+    "Выберите изображение до 3 МБ.",
+    "Choose an image up to 3 MB.",
+    "请选择不超过 3 MB 的图片。"
+  ],
+  "typing": [
+    "{name} печатает…",
+    "{name} is typing…",
+    "{name} 正在输入…"
+  ],
+  "greeting": [
+    "👋 Добро пожаловать в Whisper! Поделитесь ссылкой с друзьями.",
+    "👋 Welcome to Whisper! Share the link with friends.",
+    "👋 欢迎来到 Whisper！把链接分享给朋友吧。"
+  ],
+  "joined": [
+    "✨ {name} в чате",
+    "✨ {name} joined the chat",
+    "✨ {name} 加入了聊天"
+  ],
+  "left": [
+    "👋 {name} покидает чат",
+    "👋 {name} left the chat",
+    "👋 {name} 离开了聊天"
+  ],
+  "renamed": [
+    "✏️ {name} меняет ник на {next}",
+    "✏️ {name} changed their nickname to {next}",
+    "✏️ {name} 将昵称改为 {next}"
+  ]
+};
+  const languages = ['ru', 'en', 'zh'];
+  let language = localStorage.getItem('whisper_ui') || navigator.language.split('-')[0];
+  if (!languages.includes(language)) language = 'en';
+
+  function t(key, values = {}) {
+    return labels[key][languages.indexOf(language)].replace(/[{](name|next)[}]/g, (_, k) => values[k]);
+  }
+
+  function localize() {
+    document.documentElement.lang = language === 'zh' ? 'zh-CN' : language;
+    document.querySelectorAll('.language').forEach(el => el.value = language);
+    for (const attr of ['label', 'placeholder', 'title', 'alt', 'aria-label']) {
+      document.querySelectorAll('[data-' + attr + ']').forEach(el => {
+        const value = t(el.getAttribute('data-' + attr), el.dataset);
+        if (attr === 'label') el.textContent = value;
+        else el.setAttribute(attr, value);
+      });
+    }
+  }
+  document.querySelectorAll('.language').forEach(el => {
+    el.onchange = () => {
+      language = el.value;
+      localStorage.setItem('whisper_ui', language);
+      localize();
+    };
+  });
+  localize();
+
   // --- Web Audio API sound effects ---
   let soundEnabled = true;
   let audioCtx = null;
@@ -214,7 +474,9 @@
 
     socket.on('user:typing_status', (data) => {
       if (data.isTyping) {
-        typingText.textContent = `${data.username} печатает...`;
+        typingText.dataset.label = 'typing';
+        typingText.dataset.name = data.username;
+        typingText.textContent = t('typing', typingText.dataset);
         typingBanner.classList.remove('hidden');
       } else {
         typingBanner.classList.add('hidden');
@@ -223,6 +485,7 @@
   }
 
   function updateProfileBadge() {
+    delete userBadgeName.dataset.label;
     userBadgeName.textContent = currentUser.username;
     userBadgeAvatar.textContent = currentUser.avatar;
     userBadgeAvatar.style.backgroundColor = currentUser.color;
@@ -234,9 +497,7 @@
   translation.value = localStorage.getItem('whisper_translation') || '';
   let generation = 0;
   translation.onchange = () => {
-    if (translation.value && !confirm(
-      'Текст новых входящих сообщений будет отправляться в MyMemory для перевода. Продолжить?\nSend new incoming text to MyMemory for translation?'
-    )) {
+    if (translation.value && !confirm(t('confirm'))) {
       translation.value = localStorage.getItem('whisper_translation') || '';
       return;
     }
@@ -248,10 +509,14 @@
   async function translateIncoming(text, message) {
     const target = translation.value;
     if (!target || !text) return;
-    const source = target === 'ru' ? 'en' : 'ru';
-    const russian = (text.match(/[а-яё]/gi) || []).length;
-    const english = (text.match(/[a-z]/gi) || []).length;
-    if (source === 'ru' ? russian <= english : english <= russian) return;
+    // Detect the dominant script among the three supported languages.
+    const scores = [
+      ['zh-CN', (text.match(/\p{Script=Han}/gu) || []).length],
+      ['ru', (text.match(/\p{Script=Cyrillic}/gu) || []).length],
+      ['en', (text.match(/[a-z]/gi) || []).length]
+    ];
+    const [source, count] = scores.sort((a, b) => b[1] - a[1])[0];
+    if (!count || source === target) return;
 
     const version = generation;
     const result = document.createElement('div');
@@ -275,7 +540,9 @@
       }
       result.textContent = parts.join(' ');
     } catch {
-      result.textContent = target === 'ru' ? 'Перевод недоступен' : 'Translation unavailable';
+      result.removeAttribute('lang');
+      result.dataset.label = 'error';
+      result.textContent = t('error');
     }
     const box = messagesContainer;
     if (box.scrollHeight - box.scrollTop - box.clientHeight < result.offsetHeight + 60) scrollToBottom();
@@ -285,7 +552,12 @@
     if (msg.type === 'system') {
       const sysEl = document.createElement('div');
       sysEl.className = 'msg-system';
-      sysEl.textContent = msg.text;
+      if (msg.event) {
+        sysEl.dataset.label = msg.event;
+        sysEl.dataset.name = msg.name || '';
+        sysEl.dataset.next = msg.next || '';
+        sysEl.textContent = t(msg.event, sysEl.dataset);
+      } else sysEl.textContent = msg.text;
       messagesList.appendChild(sysEl);
       return;
     }
@@ -296,7 +568,7 @@
 
     let imgHTML = '';
     if (msg.image) {
-      imgHTML = `<img src="${escapeHTML(msg.image)}" class="msg-img" alt="shared image">`;
+      imgHTML = `<img src="${escapeHTML(msg.image)}" class="msg-img" data-alt="image" alt="${t('image')}">`;
     }
 
     msgEl.innerHTML = `
@@ -304,7 +576,7 @@
       <div class="msg-content">
         <div class="msg-header">
           <span class="msg-username" style="color: ${isSelf ? '#ffffff' : msg.color}">${escapeHTML(msg.username)}</span>
-          <span class="msg-time">${escapeHTML(msg.time)}</span>
+          <span class="msg-time">${msg.timestamp ? new Date(msg.timestamp).toTimeString().slice(0, 5) : escapeHTML(msg.time)}</span>
         </div>
         <div class="msg-bubble">
           ${msg.text ? escapeHTML(msg.text) : ''}
@@ -344,7 +616,7 @@
           <span class="online-dot"></span>
         </div>
         <span class="user-item-name">
-          ${escapeHTML(u.username)} ${isYou ? '<span class="user-item-you">(Вы)</span>' : ''}
+          ${escapeHTML(u.username)} ${isYou ? '<span class="user-item-you" data-label="you">' + t('you') + '</span>' : ''}
         </span>
       `;
       usersList.appendChild(uEl);
@@ -403,7 +675,7 @@
     if (!file) return;
 
     if (file.size > 3 * 1024 * 1024) {
-      alert('Файл слишком большой! Пожалуйста выберите картинку до 3 МБ.');
+      alert(t('large'));
       return;
     }
 

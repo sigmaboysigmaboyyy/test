@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <title>Whisper — Instant Public Chat</title>
+  <title data-label="title">Whisper — Instant Public Chat</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -23,21 +23,26 @@
           <span class="brand-icon">💬</span>
           <span class="brand-name">Whisper</span>
         </div>
-        <h2>Добро пожаловать!</h2>
-        <p>Выберите ваш никнейм и аватар, чтобы войти в общий чат без регистрации.</p>
+        <select class="language" aria-label="Язык интерфейса" data-aria-label="language">
+          <option value="ru">Русский</option>
+          <option value="en">English</option>
+          <option value="zh">简体中文</option>
+        </select>
+        <h2 data-label="welcome">Добро пожаловать!</h2>
+        <p data-label="intro">Выберите ваш никнейм и аватар, чтобы войти в общий чат без регистрации.</p>
       </div>
 
       <form id="nicknameForm">
         <div class="form-group">
-          <label for="modalNickname">Ваш Никнейм</label>
+          <label for="modalNickname" data-label="nickname">Ваш Никнейм</label>
           <div class="input-with-action">
-            <input type="text" id="modalNickname" placeholder="Например: CyberNinja" maxlength="25" required autocomplete="off">
-            <button type="button" id="btnRandomNick" class="btn-secondary-action" title="Сгенерировать случайный ник">🎲 Рандом</button>
+            <input type="text" id="modalNickname" placeholder="Например: CyberNinja" data-placeholder="example" maxlength="25" required autocomplete="off">
+            <button type="button" id="btnRandomNick" class="btn-secondary-action" title="Сгенерировать случайный ник" data-title="generate" data-label="random">🎲 Рандом</button>
           </div>
         </div>
 
         <div class="form-group">
-          <label>Выберите Аватар-Иконку</label>
+          <label data-label="avatar">Выберите Аватар-Иконку</label>
           <div class="avatar-grid" id="avatarGrid">
             <button type="button" class="avatar-opt active" data-avatar="🚀">🚀</button>
             <button type="button" class="avatar-opt" data-avatar="🦊">🦊</button>
@@ -55,7 +60,7 @@
         </div>
 
         <div class="form-group">
-          <label>Цвет Аватара</label>
+          <label data-label="color">Цвет Аватара</label>
           <div class="color-picker-list" id="colorPickerList">
             <button type="button" class="color-opt active" data-color="#6366f1" style="background: #6366f1;"></button>
             <button type="button" class="color-opt" data-color="#ec4899" style="background: #ec4899;"></button>
@@ -67,7 +72,7 @@
           </div>
         </div>
 
-        <button type="submit" class="btn-primary btn-block">Войти в Чат 🚀</button>
+        <button type="submit" class="btn-primary btn-block" data-label="enter">Войти в Чат 🚀</button>
       </form>
     </div>
   </div>
@@ -80,36 +85,42 @@
         <div class="brand">
           <div class="logo-glow">💬</div>
           <span class="logo-text">Whisper</span>
-          <span class="live-pill"><span class="pulse-dot"></span> LIVE</span>
+          <span class="live-pill"><span class="pulse-dot"></span> <span data-label="live">LIVE</span></span>
         </div>
       </div>
 
       <div class="header-center">
-        <div class="room-title">
-          🌐 Общий Канал
-        </div>
+        <div class="room-title" data-label="channel">🌐 Общий Канал</div>
       </div>
 
       <div class="header-right">
-        <select id="translation" aria-label="Автоперевод новых сообщений" title="Перевод новых сообщений">
-          <option value="">Перевод выкл.</option>
-          <option value="ru">EN → RU</option>
-          <option value="en">RU → EN</option>
-        </select>
-        <button type="button" id="btnToggleSound" class="icon-btn" title="Звуковые уведомления">
+        <button type="button" id="btnToggleSound" class="icon-btn" title="Звуковые уведомления" data-title="sound">
           <span id="soundIcon">🔔</span>
         </button>
 
-        <button type="button" id="btnToggleUsers" class="icon-btn mobile-only" title="Список онлайн">
+        <button type="button" id="btnToggleUsers" class="icon-btn mobile-only" title="Список онлайн" data-title="list">
           👥 <span id="onlineBadgeMobile" class="badge">0</span>
         </button>
 
-        <div class="user-profile-badge" id="btnEditProfile" title="Нажмите чтобы сменить ник">
+        <div class="user-profile-badge" id="btnEditProfile" title="Нажмите чтобы сменить ник" data-title="profile">
           <div class="avatar-circle" id="userBadgeAvatar" style="background-color: #6366f1;">🚀</div>
-          <span class="user-name" id="userBadgeName">Loading...</span>
+          <span class="user-name" id="userBadgeName" data-label="loading">Loading...</span>
         </div>
       </div>
     </header>
+    <div class="languages">
+      <select class="language" aria-label="Язык интерфейса" data-aria-label="language">
+          <option value="ru">Русский</option>
+          <option value="en">English</option>
+          <option value="zh">简体中文</option>
+        </select>
+      <select id="translation" aria-label="Автоперевод новых сообщений" data-aria-label="translate">
+        <option value="" data-label="off">Перевод выключен</option>
+        <option value="en" data-label="toEn">Перевод на английский</option>
+        <option value="zh-CN" data-label="toZh">Перевод на китайский</option>
+        <option value="ru" data-label="toRu">Перевод на русский</option>
+      </select>
+    </div>
 
     <!-- Main Layout Content -->
     <div class="app-body">
@@ -127,13 +138,13 @@
           <span class="typing-dots">
             <span>.</span><span>.</span><span>.</span>
           </span>
-          <span id="typingText">Кто-то печатает...</span>
+          <span id="typingText" data-label="someone">Кто-то печатает...</span>
         </div>
 
         <!-- Image Attachment Preview Bar -->
         <div id="attachmentPreview" class="attachment-preview hidden">
           <div class="preview-card">
-            <img id="previewImg" src="" alt="Attachment preview">
+            <img id="previewImg" src="" alt="Attachment preview" data-alt="preview">
             <button type="button" id="btnRemoveAttachment" class="btn-remove">&times;</button>
           </div>
         </div>
@@ -152,19 +163,19 @@
         <form id="chatForm" class="chat-input-bar">
           <input type="file" id="imageInput" accept="image/*" style="display: none;">
 
-          <button type="button" id="btnAttachImage" class="action-btn" title="Прикрепить изображение">
+          <button type="button" id="btnAttachImage" class="action-btn" title="Прикрепить изображение" data-title="attach">
             🖼️
           </button>
 
-          <button type="button" id="btnToggleEmoji" class="action-btn" title="Вставить эмодзи">
+          <button type="button" id="btnToggleEmoji" class="action-btn" title="Вставить эмодзи" data-title="emoji">
             😀
           </button>
 
           <div class="input-wrapper">
-            <textarea id="messageInput" placeholder="Напишите сообщение..." rows="1" maxlength="2000"></textarea>
+            <textarea id="messageInput" placeholder="Напишите сообщение..." data-placeholder="write" rows="1" maxlength="2000"></textarea>
           </div>
 
-          <button type="submit" id="btnSend" class="send-btn" title="Отправить сообщение">
+          <button type="submit" id="btnSend" class="send-btn" title="Отправить сообщение" data-title="send">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
               <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
             </svg>
@@ -175,7 +186,7 @@
       <!-- Sidebar Users List -->
       <aside class="sidebar-users" id="usersSidebar">
         <div class="sidebar-header">
-          <h3>Участники в сети (<span id="onlineUsersCount">0</span>)</h3>
+          <h3><span data-label="online">Участники в сети</span> (<span id="onlineUsersCount">0</span>)</h3>
         </div>
         <div class="users-list" id="usersList">
           <!-- Users rendered dynamically -->
@@ -188,33 +199,33 @@
   <div id="profileModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-header">
-        <h2>Редактирование профиля</h2>
-        <p>Вы можете сменить никнейм и стиль аватара в любое время.</p>
+        <h2 data-label="edit">Редактирование профиля</h2>
+        <p data-label="hint">Вы можете сменить никнейм и стиль аватара в любое время.</p>
       </div>
 
       <form id="editProfileForm">
         <div class="form-group">
-          <label for="editNickname">Новый Никнейм</label>
-          <input type="text" id="editNickname" placeholder="Введите никнейм" maxlength="25" required autocomplete="off">
+          <label for="editNickname" data-label="newName">Новый Никнейм</label>
+          <input type="text" id="editNickname" placeholder="Введите никнейм" data-placeholder="nameInput" maxlength="25" required autocomplete="off">
         </div>
 
         <div class="form-group">
-          <label>Иконка Аватара</label>
+          <label data-label="icon">Иконка Аватара</label>
           <div class="avatar-grid" id="editAvatarGrid">
             <!-- Rendered in JS -->
           </div>
         </div>
 
         <div class="form-group">
-          <label>Цвет Аватара</label>
+          <label data-label="color">Цвет Аватара</label>
           <div class="color-picker-list" id="editColorPickerList">
             <!-- Rendered in JS -->
           </div>
         </div>
 
         <div class="modal-actions">
-          <button type="button" id="btnCancelEdit" class="btn-secondary">Отмена</button>
-          <button type="submit" class="btn-primary">Сохранить</button>
+          <button type="button" id="btnCancelEdit" class="btn-secondary" data-label="cancel">Отмена</button>
+          <button type="submit" class="btn-primary" data-label="save">Сохранить</button>
         </div>
       </form>
     </div>

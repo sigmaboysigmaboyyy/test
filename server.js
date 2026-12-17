@@ -27,6 +27,7 @@ if (messages.length === 0) {
   messages.push({
     id: 'sys-welcome',
     type: 'system',
+    event: 'greeting',
     text: '👋 Welcome to Whisper Lite — Instant Public Chat! Share the link with friends to chat in real-time.',
     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     timestamp: Date.now()
@@ -66,6 +67,7 @@ io.on('connection', (socket) => {
     const sysMsg = {
       id: 'sys-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
       type: 'system',
+      event: 'joined', name: username,
       text: `✨ ${username} joined the chat`,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       timestamp: Date.now()
@@ -137,6 +139,7 @@ io.on('connection', (socket) => {
       const sysMsg = {
         id: 'sys-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
         type: 'system',
+        event: 'renamed', name: oldName, next: newName,
         text: `✏️ ${oldName} changed nickname to ${newName}`,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         timestamp: Date.now()
@@ -157,6 +160,7 @@ io.on('connection', (socket) => {
       const sysMsg = {
         id: 'sys-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
         type: 'system',
+        event: 'left', name: user.username,
         text: `👋 ${user.username} left the chat`,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         timestamp: Date.now()
