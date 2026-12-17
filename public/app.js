@@ -840,6 +840,32 @@
   const gifResults = document.getElementById('gifResults');
   const gifStatus = document.getElementById('gifStatus');
   let searchTimer, searchRequest;
+  async function findGifs(q, signal) {
+    try {
+      const response = await fetch('/api/gifs?q=' + encodeURIComponent(q), {signal});
+      if (response.ok) {
+        const items = await response.json();
+        if (items.length) return items;
+      }
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+    // Commons can throttle shared hosting IPs. Retry through its public CORS endpoint.
+    const params = new URLSearchParams({
+      action:'query', generator:'search', gsrsearch:q + ' intitle:gif',
+      gsrnamespace:'6', gsrlimit:'25', prop:'imageinfo', iiprop:'url|size|mime',
+      format:'json', origin:'*'
+    });
+    const response = await fetch('https://commons.wikimedia.org/w/api.php?' + params,
+      {signal, referrerPolicy:'no-referrer'});
+    const data = await response.json();
+    if (!response.ok || data.error) throw Error();
+    return Object.values(data.query?.pages || {}).sort((a,b) => a.index - b.index)
+      .map(page => page.imageinfo?.[0])
+      .filter(info => info?.mime === 'image/gif' && info.duration > 0 &&
+        info.size <= 10485760 && info.width <= 1920 && info.height <= 1920)
+      .map(info => info.url.split('?')[0]).slice(0,18);
+  }
   function searchGifs(delay = 0) {
     clearTimeout(searchTimer);
     searchRequest?.abort();
@@ -849,9 +875,7 @@
     searchTimer = setTimeout(async () => {
       try {
         const q = gifSearch.value.trim() || 'happy';
-        const response = await fetch('/api/gifs?q=' + encodeURIComponent(q), {signal:request.signal});
-        if (!response.ok) throw Error();
-        const urls = (await response.json()).map(gifUrl).filter(Boolean);
+        const urls = (await findGifs(q, request.signal)).map(gifUrl).filter(Boolean);
         if (request.signal.aborted) return;
         gifStatus.textContent = urls.length ? '' : t('gifEmpty');
         for (const url of urls) {
