@@ -895,3 +895,14 @@ body { min-height: 100dvh; }
   .chat-input-bar .action-btn { padding: 4px; }
   .chat-input-bar textarea { min-width: 0; }
 }
+
+#emojiPicker { left: 8px; width: min(340px, 100% - 16px); padding: 8px; }
+.emoji-tabs, #emojiPicker .emoji-list {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+}
+.emoji-tabs { border-bottom: 1px solid var(--panel-border); padding-bottom: 5px; margin-bottom: 5px; }
+#emojiPicker .emoji-list { max-height: min(240px, 32dvh); overflow-y: auto; overscroll-behavior: contain; }
+#emojiPicker button { font-size: 22px; background: transparent; border: none; border-radius: 9px; height: 42px; cursor: pointer; }
+#emojiPicker button:hover, #emojiPicker button[aria-pressed=true] { background: #474889; }

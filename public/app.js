@@ -886,13 +886,37 @@
     emojiPicker.classList.toggle('hidden');
   });
 
-  emojiPicker.addEventListener('click', (e) => {
-    if (e.target.tagName === 'SPAN') {
-      messageInput.value += e.target.textContent;
+  const groups = [
+    '😀 😃 😄 😁 😆 😅 😂 🤣 🥲 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🥳 🤩 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🫢 🫣 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👹 🤡 💩 👻 💀 ☠️ 👽 👾 🤖 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🫠 🫡 🫶',
+    '👋 🤚 🖐️ ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🧠 👀 👁️ 👅 👄 👂 👃 👶 🧒 👧 👦 👩 👨 🧑 👵 👴 👑 🥷 🧙 🧚 🧛 🧜 🧞 🧟 🙈 🙉 🙊 🤦 🤷 🙋 💃 🕺 🏃',
+    '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 🩷 🩵 🩶 💔 ❤️‍🔥 ❤️‍🩹 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 💌 💋 💯 💢 💥 💫 💦 💨 💬 💭 💤 🔥 ✨ ⭐ 🌟 ⚡ ✅ ❌ ⭕ 🚫 ❓ ❗ ⚠️ ♻️ 🆗 🆒 🆕 🆘 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🏳️‍🌈',
+    '🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🐤 🦆 🦅 🦉 🦇 🐺 🐴 🦄 🐝 🦋 🐌 🐞 🐜 🕷️ 🦂 🐢 🐍 🦎 🦖 🐙 🦑 🦀 🐡 🐠 🐟 🐬 🐳 🦈 🐊 🐘 🦒 🦘 🦔 🐿️ 🐉 🐾 🌵 🎄 🌲 🌳 🌴 🌱 🌿 ☘️ 🍀 🍁 🍂 🍄 🌹 🌷 🌸 🌻 🌼 🌙 🌞 🌈 ☀️ 🌧️ ❄️ 🌊',
+    '🍕 🍔 🍟 🌭 🥪 🌮 🌯 🥙 🥚 🍳 🥓 🥩 🍗 🍖 🍜 🍝 🍣 🍱 🥟 🍤 🍚 🍙 🍛 🥡 🍎 🍏 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍈 🍒 🍑 🥭 🍍 🥝 🍅 🥑 🥕 🌽 🥦 🍞 🧀 🥐 🥞 🍿 🍦 🍰 🎂 🍩 🍪 🍫 🍬 🍭 🍯 ☕ 🍵 🧋 🍺 🍻 🥂 🍷 🍹 🧃',
+    '🎉 🎊 🎁 🎈 🎀 🎆 🎇 🧨 🏆 🥇 🥈 🥉 ⚽ 🏀 🏈 ⚾ 🎾 🏐 🎱 🏓 🏸 🥊 🛹 🎯 🎮 🕹️ 🎲 🧩 🎨 🎬 🎤 🎧 🎼 🎹 🎸 🎵 🎶 📷 📱 💻 📚 📝 💡 🔑 💎 💰 💸 ⏰ 🧸 🪄 🚀 🛸 ✈️ 🚁 🚗 🚕 🚌 🚲 🚂 🚢 🏠 🏰 🏖️ 🌍 🌎 🌏 🌌 🪐 🗿'
+  ].map(group => group.split(' '));
+  const tabs = emojiPicker.querySelector('.emoji-tabs');
+  const choices = emojiPicker.querySelector('.emoji-list');
+  function emojiButton(symbol, action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = symbol;
+    button.onclick = action;
+    return button;
+  }
+  function selectGroup(index) {
+    Array.from(tabs.children).forEach((tab, i) => tab.setAttribute('aria-pressed', i === index));
+    choices.replaceChildren(...groups[index].map(symbol => emojiButton(symbol, () => {
+      const { value, selectionStart, selectionEnd, maxLength } = messageInput;
+      if (value.length - (selectionEnd - selectionStart) + symbol.length > maxLength) return;
+      messageInput.setRangeText(symbol, selectionStart, selectionEnd, 'end');
+      messageInput.dispatchEvent(new Event('input', { bubbles: true }));
       emojiPicker.classList.add('hidden');
       messageInput.focus();
-    }
-  });
+    })));
+    choices.scrollTop = 0;
+  }
+  groups.forEach((group, i) => tabs.append(emojiButton(group[0], () => selectGroup(i))));
+  selectGroup(0);
 
   // Close emoji picker on click outside
   document.addEventListener('click', (e) => {
