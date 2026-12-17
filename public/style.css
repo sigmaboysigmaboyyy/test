@@ -866,3 +866,14 @@ body { min-height: 100dvh; }
 .emoji-picker-popover a { color: #bbcaff; }
 .emoji-picker-popover p { margin: 6px 0 10px; font-size: 13px; }
 .msg-bubble button { display: block; margin-bottom: 5px; }
+.user-item.away .online-dot { background: #f5be62; }
+.user-item-name { min-width: 0; overflow-wrap: anywhere; }
+.away-label {
+  margin-left: auto;
+  color: #ffd28b;
+  background: #ffc45c19;
+  padding: 3px 7px;
+  border-radius: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}

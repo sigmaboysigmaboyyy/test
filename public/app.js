@@ -209,11 +209,9 @@
     "Shared image",
     "分享的图片"
   ],
-  "large": [
-    "Выберите изображение до 3 МБ.",
-    "Choose an image up to 3 MB.",
-    "请选择不超过 3 MB 的图片。"
-  ],
+  away: ['Отошёл', 'Away', '暂离'],
+  large: ['Фото до 25 МБ, GIF до 10 МБ.', 'Photos up to 25 MB, GIFs up to 10 MB.', '照片上限 25 MB，动图上限 10 MB。'],
+  portraitLimit: ['Фото профиля до 15 МБ.', 'Profile photos up to 15 MB.', '头像上限 15 MB。'],
   "typing": [
     "{name} печатает…",
     "{name} is typing…",
@@ -456,6 +454,7 @@
       input.onchange = async () => {
         const file = input.files[0];
         if (!file) return;
+        if (file.size > 15 * 1024 * 1024) return alert(t('portraitLimit'));
         try {
           const photo = await resize(file, true);
           showPhoto(grid, photo).click();
@@ -530,8 +529,25 @@
     updateProfileBadge();
     socket = io();
 
+    let away = document.hidden;
+    let idleTimer;
+    function setAway(value) {
+      if (away === value) return;
+      away = value;
+      if (socket.connected) socket.emit('user:away', away);
+    }
+    function activity() {
+      clearTimeout(idleTimer);
+      setAway(document.hidden);
+      if (!document.hidden) idleTimer = setTimeout(() => setAway(true), 5 * 60 * 1000);
+    }
+    for (const event of ['visibilitychange', 'pointerdown', 'pointermove', 'keydown', 'wheel', 'input']) {
+      document.addEventListener(event, activity, { passive: true, capture: true });
+    }
+    activity();
+
     socket.on('connect', () => {
-      socket.emit('user:join', currentUser);
+      socket.emit('user:join', { ...currentUser, away });
     });
 
     socket.on('user:registered', (userData) => {
@@ -567,7 +583,15 @@
       }
     });
 
+    let roster = [];
+    socket.on('users:presence', ({ socketId, away }) => {
+      const user = roster.find(u => u.socketId === socketId);
+      if (!user) return;
+      user.away = away;
+      renderUsersList(roster);
+    });
     socket.on('users:list', (users) => {
+      roster = users;
       renderUsersList(users);
     });
 
@@ -731,7 +755,7 @@
     users.forEach(u => {
       const isYou = socket && u.socketId === socket.id;
       const uEl = document.createElement('div');
-      uEl.className = 'user-item';
+      uEl.className = u.away ? 'user-item away' : 'user-item';
       uEl.innerHTML = `
         <div class="user-avatar-sm" style="background-color: ${u.color}">
           ${avatarMarkup(u.avatar)}
@@ -740,6 +764,7 @@
         <span class="user-item-name">
           ${escapeHTML(u.username)} ${isYou ? '<span class="user-item-you" data-label="you">' + t('you') + '</span>' : ''}
         </span>
+        ${u.away ? '<span class="away-label" data-label="away">' + t('away') + '</span>' : ''}
       `;
       usersList.appendChild(uEl);
     });
@@ -798,8 +823,12 @@
 
     try {
       let data;
-      if (file.type === 'image/gif') {
-        if (file.size > 3 * 1024 * 1024) return alert(t('large'));
+      const gif = file.type === 'image/gif';
+      if (file.size > (gif ? 10 : 25) * 1024 * 1024) {
+        clearAttachment();
+        return alert(t('large'));
+      }
+      if (gif) {
         data = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result);

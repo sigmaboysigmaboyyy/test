@@ -7,7 +7,7 @@ const cors = require('cors');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
-  maxHttpBufferSize: 4500000,
+  maxHttpBufferSize: 15 * 1024 * 1024,
   cors: {
     origin: "*",
     methods: ["GET", "POST"]
@@ -36,7 +36,7 @@ function remember(message) {
   let size = 0;
   for (let i = messages.length - 1; i >= 0; i--) {
     size += (messages[i].image?.length || 0) + (messages[i].avatar?.length || 0);
-    if (size > 12000000 || messages.length - i > MAX_HISTORY) {
+    if (size > 16 * 1024 * 1024 || messages.length - i > MAX_HISTORY) {
       messages.splice(0, i + 1);
       break;
     }
@@ -69,6 +69,7 @@ io.on('connection', (socket) => {
 
     const userObj = {
       socketId: socket.id,
+      away: userData.away === true,
       username,
       color: color(userData.color),
       avatar: avatar(userData.avatar),
@@ -84,14 +85,31 @@ io.on('connection', (socket) => {
     io.emit('users:list', Array.from(onlineUsers.values()));
   });
 
+  socket.on('user:away', away => {
+    const user = onlineUsers.get(socket.id);
+    if (!user || typeof away !== 'boolean' || away === user.away) return;
+    user.away = away;
+    io.emit('users:presence', { socketId: socket.id, away });
+  });
+
   // Handle incoming chat message
   socket.on('chat:send', (data) => {
     const user = onlineUsers.get(socket.id);
     if (!user) return; // Must be registered
 
     const text = (data.text || '').trim();
-    const image = typeof data.image === 'string' && data.image.length <= 4200000 &&
-      /^data:image\/(jpeg|png|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(data.image) ? data.image : null;
+    let image = null;
+    if (typeof data.image === 'string') {
+      const match = /^data:image\/(jpeg|png|gif|webp);base64,/.exec(data.image);
+      if (match) {
+        const payload = data.image.slice(match[0].length);
+        // Photos are resized in the browser. GIFs retain the original animation.
+        const maxBytes = (match[1] === 'gif' ? 10 : 4) * 1024 * 1024;
+        if (Buffer.byteLength(payload, 'base64') <= maxBytes && /^[A-Za-z0-9+/]+={0,2}$/.test(payload)) {
+          image = data.image;
+        }
+      }
+    }
 
     if (!text && !image) return;
 
