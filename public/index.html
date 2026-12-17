@@ -43,6 +43,7 @@
 
         <div class="form-group">
           <label data-label="avatar">Выберите Аватар-Иконку</label>
+          <button type="button" class="btn-secondary photo" data-label="photo"></button>
           <div class="avatar-grid" id="avatarGrid">
             <button type="button" class="avatar-opt active" data-avatar="🚀">🚀</button>
             <button type="button" class="avatar-opt" data-avatar="🦊">🦊</button>
@@ -151,6 +152,8 @@
 
         <!-- Emoji Bar Dropdown -->
         <div id="emojiPicker" class="emoji-picker-popover hidden">
+          <a href="https://giphy.com/" target="_blank" rel="noopener noreferrer" data-label="findGif"></a>
+          <p data-label="pasteGif"></p>
           <div class="emoji-list">
             <span>😀</span><span>😂</span><span>😍</span><span>🔥</span><span>👍</span>
             <span>❤️</span><span>🎉</span><span>🚀</span><span>😎</span><span>🙌</span>
@@ -211,6 +214,7 @@
 
         <div class="form-group">
           <label data-label="icon">Иконка Аватара</label>
+          <button type="button" class="btn-secondary photo" data-label="photo"></button>
           <div class="avatar-grid" id="editAvatarGrid">
             <!-- Rendered in JS -->
           </div>
@@ -223,6 +227,7 @@
           </div>
         </div>
 
+        <label class="archive"><input type="checkbox" id="archive"> <span data-label="archive"></span></label>
         <div class="modal-actions">
           <button type="button" id="btnCancelEdit" class="btn-secondary" data-label="cancel">Отмена</button>
           <button type="submit" class="btn-primary" data-label="save">Сохранить</button>

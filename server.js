@@ -7,6 +7,7 @@ const cors = require('cors');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
+  maxHttpBufferSize: 4500000,
   cors: {
     origin: "*",
     methods: ["GET", "POST"]
@@ -17,9 +18,30 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
+function avatar(value) {
+  if (typeof value !== 'string') return '💬';
+  if (value.length <= 24000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(value)) return value;
+  return value.length <= 16 && !value.startsWith('data:') ? value : '💬';
+}
+
+function color(value) {
+  return typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value) ? value : '#6366f1';
+}
+
 // In-memory data store
 const MAX_HISTORY = 150;
 const messages = [];
+function remember(message) {
+  messages.push(message);
+  let size = 0;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    size += (messages[i].image?.length || 0) + (messages[i].avatar?.length || 0);
+    if (size > 12000000 || messages.length - i > MAX_HISTORY) {
+      messages.splice(0, i + 1);
+      break;
+    }
+  }
+}
 const onlineUsers = new Map(); // socket.id -> { id, username, color, avatar, joinedAt }
 
 // Pre-fill welcoming message if empty
@@ -44,14 +66,12 @@ io.on('connection', (socket) => {
   // User registers nickname on entrance
   socket.on('user:join', (userData) => {
     const username = (userData.username || 'Anonymous').trim().slice(0, 25);
-    const color = userData.color || '#6366f1';
-    const avatar = userData.avatar || '💬';
 
     const userObj = {
       socketId: socket.id,
       username,
-      color,
-      avatar,
+      color: color(userData.color),
+      avatar: avatar(userData.avatar),
       joinedAt: Date.now()
     };
 
@@ -70,7 +90,8 @@ io.on('connection', (socket) => {
     if (!user) return; // Must be registered
 
     const text = (data.text || '').trim();
-    const image = data.image || null;
+    const image = typeof data.image === 'string' && data.image.length <= 4200000 &&
+      /^data:image\/(jpeg|png|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(data.image) ? data.image : null;
 
     if (!text && !image) return;
 
@@ -87,8 +108,7 @@ io.on('connection', (socket) => {
       timestamp: Date.now()
     };
 
-    messages.push(msgObj);
-    if (messages.length > MAX_HISTORY) messages.shift();
+    remember(msgObj);
 
     io.emit('chat:message', msgObj);
   });
@@ -111,8 +131,8 @@ io.on('connection', (socket) => {
 
     const oldName = user.username;
     const newName = (newProfile.username || oldName).trim().slice(0, 25);
-    const newColor = newProfile.color || user.color;
-    const newAvatar = newProfile.avatar || user.avatar;
+    const newColor = color(newProfile.color || user.color);
+    const newAvatar = avatar(newProfile.avatar || user.avatar);
 
     user.username = newName;
     user.color = newColor;
@@ -131,8 +151,7 @@ io.on('connection', (socket) => {
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         timestamp: Date.now()
       };
-      messages.push(sysMsg);
-      if (messages.length > MAX_HISTORY) messages.shift();
+      remember(sysMsg);
       io.emit('chat:message', sysMsg);
     }
   });

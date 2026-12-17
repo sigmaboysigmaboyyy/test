@@ -2,6 +2,13 @@
   'use strict';
 
   const labels = {
+    photo: ['Загрузить фото', 'Upload photo', '上传照片'],
+    archive: ['Хранить до 300 текстовых сообщений в этом браузере. Отключение удалит копию.', 'Keep up to 300 text messages in this browser. Turn off and save to erase the copy.', '在此浏览器保存最多 300 条文字消息。关闭并保存即可删除本地副本。'],
+    storageError: ['Не удалось сохранить историю', 'Could not save local history', '无法保存本地记录'],
+    findGif: ['Найти GIF на GIPHY ↗', 'Find GIFs on GIPHY ↗', '在 GIPHY 上搜索动图 ↗'],
+    pasteGif: ['Отправьте ссылку на GIF отдельным сообщением.', 'Paste a GIF link as its own message.', '请单独发送动图链接。'],
+    loadGif: ['Показать GIF с GIPHY', 'Load GIF from GIPHY', '加载 GIPHY 动图'],
+    badFile: ['Не удалось открыть изображение', 'Unable to open image', '无法打开图片'],
   "title": [
     "Whisper — Общий чат",
     "Whisper — Public chat",
@@ -379,15 +386,105 @@
   let isTypingSent = false;
   let socket = null;
 
+  const archive = document.getElementById('archive');
+  const archiveKey = 'whisper_text_v1';
+  let recent = [];
+  let saved = localStorage.getItem(archiveKey) !== null;
+  if (saved) {
+    try { recent = JSON.parse(localStorage.getItem(archiveKey)); }
+    catch { recent = []; }
+  }
+
+  window.addEventListener('storage', event => {
+    if ((event.key === archiveKey || event.key === null) && event.newValue === null) {
+      saved = archive.checked = false;
+      recent = [];
+      document.querySelectorAll('.archived').forEach(el => el.remove());
+    }
+  });
+
+  function record(batch) {
+    const unique = new Map(recent.map(m => [m.id, m]));
+    for (const {id, type, text, username, color, timestamp} of batch) {
+      if (type === 'user' && text) unique.set(id, {id, type, text, username, color, timestamp, avatar: '💬'});
+    }
+    recent = [...unique.values()].slice(-300);
+    if (saved) {
+      try { localStorage.setItem(archiveKey, JSON.stringify(recent)); }
+      catch { saved = false; alert(t('storageError')); }
+    }
+  }
+
+  function gifUrl(text) {
+    if (!text || /\s/.test(text)) return;
+    try {
+      const url = new URL(text);
+      if (url.protocol !== 'https:' || !/^(?:(?:www|media\d*|i)\.)?giphy\.com$/.test(url.hostname)) return;
+      const match = url.pathname.match(/^\/(?:gifs|stickers)\/(?:[^/]*-)?([a-zA-Z0-9]+)\/?$/)
+        || url.pathname.match(/^\/media\/(?:[^/]+\/)?([a-zA-Z0-9]+)\/[^/]+\.gif$/);
+      if (match) return 'https://media.giphy.com/media/' + match[1] + '/giphy.gif';
+    } catch { return; }
+  }
+
+  function avatarMarkup(value) {
+    return value.startsWith('data:image/jpeg;base64,')
+      ? '<img class="portrait" alt="" src="' + escapeHTML(value) + '">' : escapeHTML(value);
+  }
+
+  async function resize(file, portrait) {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    const { width, height } = bitmap;
+    const side = Math.min(width, height);
+    const scale = Math.min(1, 1280 / Math.max(width, height));
+    canvas.width = portrait ? 96 : Math.max(1, Math.round(width * scale));
+    canvas.height = portrait ? 96 : Math.max(1, Math.round(height * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (portrait) ctx.drawImage(bitmap, (width-side)/2, (height-side)/2, side, side, 0, 0, 96, 96);
+    else ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return canvas.toDataURL('image/jpeg', 0.78);
+  }
+
+  for (const grid of [avatarGrid, editAvatarGrid]) {
+    grid.previousElementSibling.onclick = () => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.onchange = async () => {
+        const file = input.files[0];
+        if (!file) return;
+        try {
+          const photo = await resize(file, true);
+          showPhoto(grid, photo).click();
+        } catch { alert(t('badFile')); }
+      };
+      input.click();
+    };
+  }
+
+  function showPhoto(grid, photo) {
+    grid.querySelector('.custom')?.remove();
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'avatar-opt custom';
+    btn.dataset.avatar = photo;
+    btn.innerHTML = avatarMarkup(photo);
+    grid.prepend(btn);
+    return btn;
+  }
+
   // --- Avatar & Color Selectors Handler ---
   function setupSelectorGrid(container, targetProp, callback) {
-    container.addEventListener('click', (e) => {
+    container.onclick = (e) => {
       const btn = e.target.closest('button');
       if (!btn) return;
       container.querySelectorAll('button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       callback(btn.dataset[targetProp]);
-    });
+    };
   }
 
   setupSelectorGrid(avatarGrid, 'avatar', (val) => currentUser.avatar = val);
@@ -446,11 +543,18 @@
 
     socket.on('chat:history', (history) => {
       messagesList.innerHTML = '';
+      const present = new Set(history.map(m => m.id));
+      if (saved) recent.filter(m => !present.has(m.id)).forEach(m => {
+        renderMessage(m, false);
+        messagesList.lastElementChild.classList.add('archived');
+      });
+      record(history);
       history.forEach(msg => renderMessage(msg, false));
       scrollToBottom();
     });
 
     socket.on('chat:message', (msg) => {
+      record([msg]);
       renderMessage(msg);
       scrollToBottom();
 
@@ -487,7 +591,7 @@
   function updateProfileBadge() {
     delete userBadgeName.dataset.label;
     userBadgeName.textContent = currentUser.username;
-    userBadgeAvatar.textContent = currentUser.avatar;
+    userBadgeAvatar.innerHTML = avatarMarkup(currentUser.avatar);
     userBadgeAvatar.style.backgroundColor = currentUser.color;
   }
 
@@ -572,7 +676,7 @@
     }
 
     msgEl.innerHTML = `
-      <div class="msg-avatar" style="background-color: ${msg.color}">${escapeHTML(msg.avatar)}</div>
+      <div class="msg-avatar" style="background-color: ${msg.color}">${avatarMarkup(msg.avatar)}</div>
       <div class="msg-content">
         <div class="msg-header">
           <span class="msg-username" style="color: ${isSelf ? '#ffffff' : msg.color}">${escapeHTML(msg.username)}</span>
@@ -585,8 +689,26 @@
       </div>
     `;
 
+    const gif = gifUrl(msg.text);
+    if (gif) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn-secondary';
+      button.dataset.label = 'loadGif';
+      button.textContent = t('loadGif');
+      button.onclick = () => {
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        img.className = 'msg-img';
+        img.alt = 'GIF';
+        img.onload = () => button.replaceWith(img);
+        img.onerror = () => alert(t('badFile'));
+        img.src = gif;
+      };
+      msgEl.querySelector('.msg-bubble').prepend(button);
+    }
     messagesList.appendChild(msgEl);
-    if (live && !isSelf) translateIncoming(msg.text, msgEl);
+    if (!gif && live && !isSelf) translateIncoming(msg.text, msgEl);
   }
 
   function scrollToBottom() {
@@ -612,7 +734,7 @@
       uEl.className = 'user-item';
       uEl.innerHTML = `
         <div class="user-avatar-sm" style="background-color: ${u.color}">
-          ${escapeHTML(u.avatar)}
+          ${avatarMarkup(u.avatar)}
           <span class="online-dot"></span>
         </div>
         <span class="user-item-name">
@@ -670,22 +792,26 @@
   // --- Image Upload Handling ---
   btnAttachImage.addEventListener('click', () => imageInput.click());
 
-  imageInput.addEventListener('change', (e) => {
+  imageInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
-    if (file.size > 3 * 1024 * 1024) {
-      alert(t('large'));
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = function(evt) {
-      attachedImageData = evt.target.result;
-      previewImg.src = attachedImageData;
+    try {
+      let data;
+      if (file.type === 'image/gif') {
+        if (file.size > 3 * 1024 * 1024) return alert(t('large'));
+        data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      } else data = await resize(file, false);
+      if (imageInput.files[0] !== file) return;
+      attachedImageData = data;
+      previewImg.src = data;
       attachmentPreview.classList.remove('hidden');
-    };
-    reader.readAsDataURL(file);
+    } catch { alert(t('badFile')); }
   });
 
   btnRemoveAttachment.addEventListener('click', clearAttachment);
@@ -730,6 +856,7 @@
 
   // --- Edit Profile Modal ---
   btnEditProfile.addEventListener('click', () => {
+    archive.checked = saved;
     editNickname.value = currentUser.username;
     renderEditProfileGrids();
     profileModal.classList.add('active');
@@ -743,6 +870,9 @@
     editAvatarGrid.innerHTML = avatarGrid.innerHTML;
     editColorPickerList.innerHTML = colorPickerList.innerHTML;
 
+    if (currentUser.avatar.startsWith('data:')) showPhoto(editAvatarGrid, currentUser.avatar);
+    editAvatarGrid.querySelectorAll('button').forEach(btn =>
+      btn.classList.toggle('active', btn.dataset.avatar === currentUser.avatar));
     let selectedAvatar = currentUser.avatar;
     let selectedColor = currentUser.color;
 
@@ -754,6 +884,13 @@
       const newName = editNickname.value.trim();
       if (!newName) return;
 
+      saved = archive.checked;
+      if (saved) record([]);
+      else if (localStorage.getItem(archiveKey) !== null) {
+        recent = [];
+        localStorage.removeItem(archiveKey);
+        document.querySelectorAll('.archived').forEach(el => el.remove());
+      }
       currentUser.username = newName;
       currentUser.avatar = selectedAvatar;
       currentUser.color = selectedColor;

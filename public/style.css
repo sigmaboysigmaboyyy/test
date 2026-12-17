@@ -859,3 +859,10 @@ body { min-height: 100dvh; }
 @media (max-width: 390px) {
   .languages select { font-size: 12px; padding: 0 2px; }
 }
+
+.portrait { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.photo { margin-bottom: 8px; }
+.archive { display: block; font-size: 14px; margin: 12px 0; line-height: 1.45; }
+.emoji-picker-popover a { color: #bbcaff; }
+.emoji-picker-popover p { margin: 6px 0 10px; font-size: 13px; }
+.msg-bubble button { display: block; margin-bottom: 5px; }
