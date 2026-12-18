@@ -68,14 +68,18 @@ function createHistory(connectionString) {
     try {
       await client.query('BEGIN');
       await client.query('LOCK TABLE whisper_dm IN SHARE ROW EXCLUSIVE MODE');
-      const size = (message.image?.length || 0) + (message.avatar?.length || 0);
+      const size = (message.audio?.length || 0) + (message.image?.length || 0) + (message.avatar?.length || 0);
       await client.query('INSERT INTO whisper_dm(body, media_bytes, room) VALUES ($1, $2, $3)',
         [JSON.stringify(message), size, room]);
       const result = await client.query(`DELETE FROM whisper_dm WHERE seq IN (
         SELECT seq FROM (
           SELECT seq, row_number() OVER recent AS position,
                  sum(media_bytes) OVER recent AS cumulative
-          FROM whisper_dm WHERE room=$3 WINDOW recent AS (ORDER BY seq DESC)
+          FROM whisper_dm WHERE room=$3
+          WINDOW recent AS (
+            PARTITION BY (body::json->>'track' IS NOT NULL)
+            ORDER BY seq DESC
+          )
         ) ranked WHERE position > $1 OR cumulative > $2
       )`, [limit, mediaBudget, room]);
       await client.query('COMMIT');

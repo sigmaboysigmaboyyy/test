@@ -2,6 +2,15 @@
   'use strict';
 
   const labels = {
+    voice: ['Записать голосовое', 'Record voice message', '录制语音', '錄製語音訊息'],
+    music: ['Музыка', 'Music', '音乐', '音樂'],
+    theme: ['Фон чата', 'Chat background', '聊天背景', '聊天背景'],
+    resetTheme: ['Сбросить', 'Reset', '重置', '重設'],
+    stop: ['Стоп', 'Stop', '停止', '停止'],
+    together: ['Слушать вместе', 'Listen together', '一起听', '一起聽'],
+    uploadSong: ['Поделиться MP3 · 8 МБ', 'Share MP3 · 8 MB', '分享 MP3 · 8 MB', '分享 MP3 · 8 MB'],
+    micError: ['Разрешите доступ к микрофону', 'Allow microphone access or try a supported browser.', '请允许使用麦克风', '請允許使用麥克風'],
+    mediaError: ['Проверьте формат, размер и подключение.', 'Check the file type, size and connection.', '请检查文件格式、大小和网络。', '請檢查檔案格式、大小及網路。'],
     toZhTw: ['Перевод на традиционный китайский (Тайвань)', 'Translate to Traditional Chinese (Taiwan)', '翻译成繁体中文（台湾）', '翻譯成繁體中文（台灣）'],
     inbox: ['‹ Чаты','‹ Chats','‹ 消息', "‹ 聊天"],
     dmHelp: ['Передайте код другу лично. Он действует 10 минут и только один раз. Доступ привязан к этому браузеру или приложению.', 'Share your single-use code privately. It expires in 10 minutes. Chats are tied to this browser or app.', '请私下分享一次性邀请码，10 分钟内有效。聊天绑定当前浏览器或应用。', "請私下分享一次性邀請碼。邀請碼在 10 分鐘內有效。聊天記錄與此瀏覽器或應用程式綁定。"],
@@ -401,6 +410,180 @@
 
   const archive = document.getElementById('archive');
   const room = new URLSearchParams(location.search).get('dm') || '';
+  const byId = id => document.getElementById(id);
+  const player = byId('player');
+  const playlist = byId('playlist');
+  const tracks = new Map();
+  const preview = byId('previewVoice');
+  let recorder, timer, draft;
+  let activeTrack, remoteChange = false;
+
+  function openPanel(id) {
+    for (const panel of byId('extras').children) panel.hidden = panel.id !== id;
+  }
+  for (const [button, panel] of [['songs','musicPanel'], ['paint','themePanel']]) {
+    byId(button).onclick = () => {
+      if (!byId('voicePanel').hidden) return;
+      openPanel(byId(panel).hidden ? panel : '');
+    };
+  }
+
+  const themeKey = 'whisper_theme_' + room;
+  function applyTheme(value) {
+    if (value.startsWith('data:image/jpeg;base64,')) {
+      messagesContainer.style.background = 'linear-gradient(#10122566,#10122566), url("' + value + '") center / cover';
+    } else messagesContainer.style.background = value;
+  }
+  function saveTheme(value) {
+    try {
+      localStorage.setItem(themeKey, value);
+      applyTheme(value);
+    } catch { alert(t('storageError')); }
+  }
+  if (room) applyTheme(localStorage.getItem(themeKey) || '');
+  byId('resetTheme').onclick = () => saveTheme('');
+  document.querySelectorAll('.swatch').forEach(button => {
+    button.onclick = () => saveTheme(button.style.backgroundColor);
+  });
+  byId('wallpaper').onclick = () => byId('picture').click();
+  byId('picture').onchange = async event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    try { saveTheme(await resize(file, false)); }
+    catch { alert(t('badFile')); }
+  };
+
+  function sendAudio(blob, track) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (!socket.connected || !readyForAudio) return alert(t('gifOffline'));
+      socket.emit('chat:send', { audio: reader.result, track });
+      if (!track) discardVoice();
+    };
+    reader.onerror = () => alert(t('mediaError'));
+    reader.readAsDataURL(blob);
+  }
+  let readyForAudio = false;
+  function discardVoice() {
+    clearInterval(timer);
+    if (recorder) {
+      recorder.onstop = null;
+      if (recorder.state !== 'inactive') recorder.stop();
+      recorder.stream.getTracks().forEach(track => track.stop());
+      recorder = null;
+    }
+    if (draft) URL.revokeObjectURL(preview.src);
+    draft = null;
+    preview.removeAttribute('src');
+    preview.load();
+    openPanel('');
+  }
+  byId('discard').onclick = discardVoice;
+  window.addEventListener('pagehide', discardVoice);
+  byId('finishVoice').onclick = () => {
+    if (recorder?.state === 'recording') recorder.stop();
+  };
+  byId('sendVoice').onclick = () => {
+    if (draft) sendAudio(draft);
+  };
+  byId('mic').onclick = async () => {
+    if (recorder || draft) return;
+    byId('mic').disabled = true;
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      recorder = new MediaRecorder(stream, {audioBitsPerSecond:48000});
+      const parts = [];
+      recorder.ondataavailable = event => parts.push(event.data);
+      recorder.onstop = () => {
+        clearInterval(timer);
+        stream.getTracks().forEach(track => track.stop());
+        const type = recorder.mimeType.split(';')[0];
+        draft = new Blob(parts, {type});
+        recorder = null;
+        if (!draft.size || draft.size > 3 * 1024 * 1024) {
+          discardVoice();
+          return alert(t('mediaError'));
+        }
+        preview.src = URL.createObjectURL(draft);
+        preview.hidden = byId('sendVoice').hidden = false;
+        byId('finishVoice').hidden = true;
+      };
+      recorder.start();
+      openPanel('voicePanel');
+      preview.hidden = byId('sendVoice').hidden = true;
+      byId('finishVoice').hidden = false;
+      const start = Date.now();
+      byId('duration').textContent = '● 0:00';
+      timer = setInterval(() => {
+        const seconds = Math.floor((Date.now() - start) / 1000);
+        byId('duration').textContent = '● ' + Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0');
+        if (seconds >= 120) byId('finishVoice').click();
+      }, 500);
+    } catch {
+      stream?.getTracks().forEach(track => track.stop());
+      discardVoice();
+      alert(t('micError'));
+    } finally { byId('mic').disabled = false; }
+  };
+
+  byId('uploadSong').onclick = () => byId('songFile').click();
+  byId('songFile').onchange = event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.size || file.size > 8 * 1024 * 1024 || file.type !== 'audio/mpeg') return alert(t('mediaError'));
+    sendAudio(file, file.name);
+  };
+  function addTrack(msg) {
+    if (!msg.track || !msg.audio || tracks.has(msg.id)) return;
+    tracks.set(msg.id, msg.audio);
+    playlist.add(new Option(msg.track, msg.id));
+    if (!activeTrack) selectTrack(msg.id);
+  }
+  function rebuildPlaylist(history) {
+    tracks.clear();
+    playlist.replaceChildren();
+    history.forEach(addTrack);
+    if (!tracks.has(activeTrack)) {
+      activeTrack = null;
+      player.removeAttribute('src');
+      player.load();
+      if (playlist.length) selectTrack(playlist.options[0].value);
+    } else playlist.value = activeTrack;
+  }
+  function selectTrack(id) {
+    activeTrack = playlist.value = id;
+    player.src = tracks.get(id);
+  }
+  function playTrack(id) {
+    if (!tracks.has(id)) return;
+    if (activeTrack !== id) selectTrack(id);
+    player.play().catch(() => { byId('songs').textContent = '▶'; });
+  }
+  playlist.onchange = () => playTrack(playlist.value);
+  player.onended = () => {
+    const next = playlist.options[playlist.selectedIndex + 1];
+    if (next) playTrack(next.value);
+  };
+  function sharePlayback() {
+    if (!activeTrack || !byId('together').checked || remoteChange || !socket.connected) return;
+    socket.emit('music:sync', {id:activeTrack,time:player.currentTime,playing:!player.paused});
+  }
+  player.onplay = () => { byId('songs').textContent = '♫'; sharePlayback(); };
+  player.onpause = player.onseeked = sharePlayback;
+  byId('together').onchange = () => { if (!player.paused) sharePlayback(); };
+  function followPlayback({id,time,playing}) {
+    if (!byId('together').checked || !tracks.has(id)) return;
+    remoteChange = true;
+    if (activeTrack !== id) selectTrack(id);
+    if (Math.abs(player.currentTime - time) > 0.5) player.currentTime = time;
+    if (playing) playTrack(id);
+    else player.pause();
+    setTimeout(() => { remoteChange = false; }, 450);
+  }
+
   const archiveKey = 'whisper_dm_text_' + room;
   let recent = [];
   let saved = localStorage.getItem(archiveKey) !== null;
@@ -568,6 +751,8 @@
       localStorage.setItem('whisper_installation', installation);
     }
     socket = io({ auth: { installation, dm: 1, room }, reconnectionDelayMax: 2500 });
+    socket.on('disconnect', () => { readyForAudio = false; });
+    socket.on('music:sync', followPlayback);
     const contacts = document.getElementById('contacts');
     const output = document.getElementById('inviteCode');
     const error = document.getElementById('dmError');
@@ -591,21 +776,29 @@
       output.value = input.value = error.textContent = '';
     });
     socket.on('dm:error', () => { error.textContent = t('dmError'); });
-    socket.on('dm:list', pairs => {
+    function showContacts(pairs, verified) {
       contacts.replaceChildren();
       for (const pair of pairs) {
         const button = document.createElement('button');
         button.textContent = pair.name + '  ›';
         button.onclick = () => location.replace('/?dm=' + pair.id);
         contacts.append(button);
-        if (room === pair.id) {
+        if (verified && room === pair.id) {
           authorized = true;
           document.getElementById('dmName').textContent = pair.name;
         }
       }
+    }
+    socket.on('dm:list', pairs => {
+      showContacts(pairs, true);
+      try { localStorage.setItem('whisper_contacts_' + myId, JSON.stringify(pairs)); } catch {}
     });
     socket.on('user:identity', ({authorId, now}) => {
       myId = authorId;
+      try {
+        const cached = JSON.parse(localStorage.getItem('whisper_contacts_' + myId));
+        if (Array.isArray(cached)) showContacts(cached, false);
+      } catch {}
       serverOffset = now - Date.now();
       if (translation.value && !translationSince) {
         translationSince = now;
@@ -635,6 +828,7 @@
       if (!socket.connected) socket.connect();
       else if (!checking) {
         // A suspended phone may report a connected socket after its transport expired.
+        socket.emit('dm:refresh');
         const id = socket.id;
         checking = true;
         socket.timeout(5000).emit('room:ping', error => {
@@ -665,6 +859,8 @@
       if (!authorized) return;
       document.querySelector('.chat-section').classList.remove('inbox-mode');
       queue.length = 0;
+      readyForAudio = true;
+      rebuildPlaylist(history);
       messagesList.innerHTML = '';
       const present = new Set(history.map(m => m.id));
       if (saved) recent.filter(m => !present.has(m.id)).forEach(m => {
@@ -682,6 +878,7 @@
     });
 
     socket.on('chat:message', (msg) => {
+      if (msg.track) addTrack(msg);
       record([msg]);
       renderMessage(msg);
       scrollToBottom();
@@ -865,6 +1062,21 @@
     badge.hidden = !awayIds.has(badge.dataset.owner);
     msgEl.querySelector('.msg-username').after(badge);
 
+    if (msg.audio) {
+      const control = document.createElement(msg.track ? 'button' : 'audio');
+      if (msg.track) {
+        control.textContent = '♫ ' + msg.track;
+        control.onclick = () => {
+          openPanel('musicPanel');
+          playTrack(msg.id);
+        };
+      } else {
+        control.controls = true;
+        control.preload = 'metadata';
+        control.src = msg.audio;
+      }
+      msgEl.querySelector('.msg-bubble').append(control);
+    }
     const gif = gifUrl(msg.text);
     if (gif) {
       const bubble = msgEl.querySelector('.msg-bubble');

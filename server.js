@@ -114,6 +114,18 @@ io.on('connection', (socket) => {
     if (typeof ack === 'function') ack();
   });
 
+  socket.on('dm:refresh', () => {
+    if (onlineUsers.has(socket.id)) inbox(socket).catch(fail);
+  });
+
+  socket.on('music:sync', data => {
+    const { id, time, playing } = data || {};
+    const room = socket.data.room;
+    if (!room || typeof id !== 'string' || id.length > 80 ||
+        !Number.isFinite(time) || time < 0 || typeof playing !== 'boolean') return;
+    socket.to(room).emit('music:sync', { id, time, playing });
+  });
+
   // User registers nickname on entrance
   socket.once('user:join', async (userData) => {
     const username = String(userData?.username || 'Anonymous').trim().slice(0, 25);
@@ -175,7 +187,16 @@ io.on('connection', (socket) => {
       }
     }
 
-    if (!text && !image) return;
+    let audio = null;
+    if (data.audio && !image && typeof data.audio === 'string') {
+      const limit = data.track ? 12 * 1024 * 1024 : 4 * 1024 * 1024;
+      if (data.audio.length > limit ||
+          !/^data:audio\/(webm|ogg|mp4|mpeg);base64,[A-Za-z0-9+/]+=*$/.test(data.audio)) {
+        return socket.emit('chat:save_failed', { text });
+      }
+      audio = data.audio;
+    }
+    if (!text && !image && !audio) return;
 
     const msgObj = {
       id: 'msg-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
@@ -187,6 +208,8 @@ io.on('connection', (socket) => {
       avatar: user.avatar,
       text: text.slice(0, 2000), // Max text length
       image: image,
+      audio,
+      track: audio && typeof data.track === 'string' ? data.track.slice(0, 120) : null,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       timestamp: Date.now()
     };

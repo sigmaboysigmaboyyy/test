@@ -938,3 +938,19 @@ body { min-height: 100dvh; }
 #dmBar { padding:6px 12px; margin:0; background:#151930; }
 #dmName { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 #dmBack { flex-shrink:0; }
+#dmName { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#dmBar { gap:5px; flex:none; }
+#dmBar button:not(#dmBack), #extras button, #playlist, .msg-bubble button {
+  background:#292e50; color:#fafaff; border:1px solid #484e75; border-radius:12px;
+  padding:9px 12px; cursor:pointer; font:inherit; max-width:100%; overflow-wrap:anywhere;
+}
+#dmBar button:not(#dmBack) { font-size:18px; min-width:36px; padding:6px; }
+#extras section:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; gap:9px; padding:12px; background:#191d36; }
+#extras { max-height:35vh; overflow:auto; flex:none; }
+#extras section { font-size:14px; }
+#duration { color:#ff92ac; font-variant-numeric:tabular-nums; }
+#playlist, #player { width:100%; }
+#playlist:empty, #playlist:empty + audio { display:none; }
+audio { display:block; width:min(260px,58vw); height:42px; }
+audio[hidden], #extras [hidden] { display:none; }
+#contacts button { overflow-wrap:anywhere; }

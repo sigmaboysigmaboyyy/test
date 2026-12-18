@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=dm1">
+  <link rel="stylesheet" href="style.css?v=dm3">
 </head>
 <body>
   <!-- Background Glow FX -->
@@ -130,7 +130,33 @@
     <div class="app-body">
       <!-- Chat Area -->
       <main class="chat-section inbox-mode">
-        <div id="dmBar"><button type="button" id="dmBack" data-label="inbox"></button><strong id="dmName" dir="auto"></strong></div>
+        <div id="dmBar"><button type="button" id="dmBack" data-label="inbox"></button><strong id="dmName" dir="auto"></strong>
+          <button id="mic" data-title="voice" data-aria-label="voice">🎙</button>
+          <button id="songs" data-title="music" data-aria-label="music">♫</button>
+          <button id="paint" data-title="theme" data-aria-label="theme">🎨</button>
+        </div>
+        <div id="extras">
+          <section id="voicePanel" hidden>
+            <span id="duration"></span><audio id="previewVoice" controls hidden></audio>
+            <button id="finishVoice" data-label="stop"></button>
+            <button id="sendVoice" data-label="send" hidden></button>
+            <button id="discard" data-label="cancel"></button>
+          </section>
+          <section id="themePanel" hidden>
+            <button id="resetTheme" data-label="resetTheme"></button>
+            <button class="swatch" style="background:#29325f" aria-label="🌌">🌌</button>
+            <button class="swatch" style="background:#174441" aria-label="🌲">🌲</button>
+            <button class="swatch" style="background:#572f48" aria-label="🌸">🌸</button>
+            <button id="wallpaper" data-label="photo"></button>
+            <input hidden type="file" accept="image/*" id="picture">
+          </section>
+          <section id="musicPanel" hidden>
+            <button id="uploadSong" data-label="uploadSong"></button>
+            <input hidden type="file" accept="audio/mpeg" id="songFile">
+            <label><input type="checkbox" id="together"> <span data-label="together"></span></label>
+            <select id="playlist" data-aria-label="music"></select>
+            <audio id="player" controls></audio>
+          </section></div>
         <section id="inbox">
           <h2 data-label="channel"></h2>
           <div id="contacts"></div>
@@ -253,6 +279,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="app.js?v=dm2"></script>
+  <script src="app.js?v=dm3"></script>
 </body>
 </html>
