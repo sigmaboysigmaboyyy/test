@@ -118,12 +118,37 @@ io.on('connection', (socket) => {
     if (onlineUsers.has(socket.id)) inbox(socket).catch(fail);
   });
 
-  socket.on('music:sync', data => {
+  socket.on('theme:set', async (value, ack) => {
+    const room = socket.data.room;
+    if (!room || typeof ack !== 'function') return;
+    const valid = typeof value === 'string' && value.length <= 2500000 &&
+      (['', 'rgb(41, 50, 95)', 'rgb(23, 68, 65)', 'rgb(87, 47, 72)'].includes(value) ||
+       /^data:image[/]jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(value));
+    if (!valid) return ack(false);
+    try {
+      await history.setTheme(room, value);
+      io.to(room).emit('theme:changed', value);
+      ack(true);
+    } catch { ack(false); }
+  });
+
+  socket.on('music:join', async () => {
+    if (!socket.data.room) return;
+    try {
+      const { playback } = await history.settings(socket.data.room);
+      if (playback) socket.emit('music:sync', playback);
+    } catch { fail(); }
+  });
+
+  socket.on('music:sync', async data => {
     const { id, time, playing } = data || {};
     const room = socket.data.room;
     if (!room || typeof id !== 'string' || id.length > 80 ||
         !Number.isFinite(time) || time < 0 || typeof playing !== 'boolean') return;
-    socket.to(room).emit('music:sync', { id, time, playing });
+    const state = { id, time, playing, updated: Date.now() };
+    try {
+      if (await history.setPlayback(room, state)) socket.to(room).emit('music:sync', state);
+    } catch { fail(); }
   });
 
   // User registers nickname on entrance
@@ -156,6 +181,9 @@ io.on('connection', (socket) => {
       const rows = await history.read(pair.id,authorId);
       socket.data.room = pair.id;
       socket.emit('chat:history',rows);
+      const settings = await history.settings(pair.id);
+      socket.emit('theme:changed', settings.theme);
+      if (settings.playback) socket.emit('music:sync', settings.playback);
       broadcastRoster();
     } catch { fail(); }
   });

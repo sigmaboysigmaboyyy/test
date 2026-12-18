@@ -2,6 +2,9 @@
   'use strict';
 
   const labels = {
+    sharedTheme: ['Для обоих','Both of us','双方','雙方'],
+    personalTheme: ['Только для меня','Just me','仅自己','只有我'],
+    soloSong: ['Открыть MP3 для себя','Play private MP3','本地播放 MP3','本機播放 MP3'],
     voice: ['Записать голосовое', 'Record voice message', '录制语音', '錄製語音訊息'],
     music: ['Музыка', 'Music', '音乐', '音樂'],
     theme: ['Фон чата', 'Chat background', '聊天背景', '聊天背景'],
@@ -441,23 +444,47 @@
       messagesContainer.style.background = 'linear-gradient(#10122566,#10122566), url("' + value + '") center / cover';
     } else messagesContainer.style.background = value;
   }
-  function saveTheme(value) {
-    try {
-      localStorage.setItem(themeKey, value);
-      applyTheme(value);
-    } catch { alert(t('storageError')); }
+  const scope = byId('themeScope');
+  const scopeKey = themeKey + '_scope';
+  let sharedTheme = '';
+  scope.value = localStorage.getItem(scopeKey) || 'shared';
+  function displayTheme() {
+    const personal = localStorage.getItem(themeKey) || '';
+    applyTheme(scope.value === 'personal' ? personal : sharedTheme || (localStorage.getItem(scopeKey) ? '' : personal));
   }
-  if (room) applyTheme(localStorage.getItem(themeKey) || '');
+  scope.onchange = () => {
+    localStorage.setItem(scopeKey, scope.value);
+    displayTheme();
+  };
+  function saveTheme(value, target = scope.value) {
+    if (target === 'personal') {
+      try {
+        localStorage.setItem(themeKey, value);
+        displayTheme();
+      } catch { alert(t('storageError')); }
+      return;
+    }
+    if (!socket.connected) return alert(t('gifOffline'));
+    socket.timeout(12000).emit('theme:set', value, (error, saved) => {
+      if (error || !saved) return alert(t('saveFailed'));
+      localStorage.setItem(scopeKey, 'shared');
+      displayTheme();
+    });
+  }
+  if (room) displayTheme();
   byId('resetTheme').onclick = () => saveTheme('');
   document.querySelectorAll('.swatch').forEach(button => {
     button.onclick = () => saveTheme(button.style.backgroundColor);
   });
-  byId('wallpaper').onclick = () => byId('picture').click();
+  byId('wallpaper').onclick = () => {
+    byId('picture').dataset.scope = scope.value;
+    byId('picture').click();
+  };
   byId('picture').onchange = async event => {
     const file = event.target.files[0];
     event.target.value = '';
     if (!file) return;
-    try { saveTheme(await resize(file, false)); }
+    try { saveTheme(await resize(file, false), event.target.dataset.scope); }
     catch { alert(t('badFile')); }
   };
 
@@ -640,7 +667,8 @@
         listen.preload = 'none';
         listen.src = audiusStream(song.id);
         listen.onplay = () => {
-          player.pause();
+          listenPrivately();
+          soloPlayer.pause();
           for (const other of results.querySelectorAll('audio')) if (other !== listen) other.pause();
         };
         row.append(link, listen, shareButton({audius:song.id, track:title}));
@@ -699,11 +727,42 @@
   }
   player.onplay = () => { byId('songs').textContent = '♫'; sharePlayback(); };
   player.onpause = player.onseeked = sharePlayback;
-  byId('together').onchange = () => { if (!player.paused) sharePlayback(); };
-  function followPlayback({id,time,playing}) {
+  const musicKey = 'whisper_together_' + room;
+  const together = byId('together');
+  const soloPlayer = byId('soloPlayer');
+  together.checked = localStorage.getItem(musicKey) === 'yes';
+  together.onchange = () => {
+    localStorage.setItem(musicKey, together.checked ? 'yes' : 'no');
+    if (!together.checked) return;
+    soloPlayer.pause();
+    if (player.paused) socket.emit('music:join');
+    else sharePlayback();
+  };
+  byId('soloSong').onclick = () => byId('localMp3').click();
+  byId('localMp3').onchange = event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    if (soloPlayer.src) URL.revokeObjectURL(soloPlayer.src);
+    soloPlayer.src = URL.createObjectURL(file);
+    soloPlayer.hidden = false;
+    soloPlayer.play().catch(() => alert(t('mediaError')));
+  };
+  function listenPrivately() {
+    together.checked = false;
+    together.onchange();
+    player.pause();
+  }
+  soloPlayer.onplay = listenPrivately;
+  player.addEventListener('play', () => {
+    soloPlayer.pause();
+    results.querySelectorAll('audio').forEach(audio => audio.pause());
+  });
+  function followPlayback({id,time,playing,updated}) {
     if (!byId('together').checked || !tracks.has(id)) return;
     remoteChange = true;
     if (activeTrack !== id) selectTrack(id);
+    if (playing && updated) time += Math.max(0, Date.now() + serverOffset - updated) / 1000;
     if (Math.abs(player.currentTime - time) > 0.5) player.currentTime = time;
     if (playing) playTrack(id);
     else player.pause();
@@ -878,6 +937,10 @@
     }
     socket = io({ auth: { installation, dm: 1, room }, reconnectionDelayMax: 2500 });
     socket.on('disconnect', () => { readyForAudio = false; });
+    socket.on('theme:changed', value => {
+      sharedTheme = value;
+      displayTheme();
+    });
     socket.on('music:sync', followPlayback);
     const contacts = document.getElementById('contacts');
     const output = document.getElementById('inviteCode');
@@ -1055,7 +1118,7 @@
   const queue = [];
   let running = 0;
   function drain() {
-    while (running < 3 && queue.length && !document.hidden) {
+    while (running < 3 && queue.length) {
       const entry = queue.shift();
       const {message, version, text, id} = entry;
       if (!message.isConnected || version !== generation) continue;
@@ -1077,15 +1140,39 @@
     drain();
   }
   const translation = document.getElementById('translation');
-  translation.value = localStorage.getItem('whisper_dm_translation') || '';
-  let generation = 0;
-  translation.onchange = () => {
-    if (translation.value && !confirm(t('confirm'))) {
-      translation.value = localStorage.getItem('whisper_dm_translation') || '';
-      return;
-    }
+  function restoreTranslation() {
+    translation.value = localStorage.getItem('whisper_dm_translation') || '';
+    translationSince = Number(localStorage.getItem('whisper_dm_since')) || 0;
+  }
+  restoreTranslation();
+  window.addEventListener('pageshow', restoreTranslation);
+  window.addEventListener('storage', event => {
+    if (event.key !== 'whisper_dm_translation') return;
     generation++;
-    translationSince = translation.value ? Date.now() + serverOffset : 0;
+    translations.clear();
+    queue.length = 0;
+    restoreTranslation();
+    messagesList.querySelectorAll('.translation').forEach(el => el.remove());
+  });
+  let generation = 0;
+  const consent = byId('translationConsent');
+  let requestedLanguage;
+  translation.onchange = () => {
+    requestedLanguage = translation.value;
+    if (requestedLanguage && !localStorage.getItem('whisper_dm_translation')) {
+      restoreTranslation();
+      consent.returnValue = '';
+      consent.showModal();
+    } else saveTranslation();
+  };
+  consent.onclose = () => {
+    if (consent.returnValue !== 'save') return;
+    translation.value = requestedLanguage;
+    saveTranslation();
+  };
+  function saveTranslation() {
+    generation++;
+    translationSince = translation.value ? (translationSince || Date.now() + serverOffset) : 0;
     localStorage.setItem('whisper_dm_since', String(translationSince));
     translations.clear();
     queue.length = 0;

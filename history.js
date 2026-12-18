@@ -18,6 +18,10 @@ function createHistory(connectionString) {
     await pool.query(`CREATE TABLE IF NOT EXISTS whisper_pairs (
       id uuid PRIMARY KEY, a text NOT NULL, b text NOT NULL, name_a text, name_b text,
       UNIQUE(a,b), CHECK(a<b));
+      CREATE TABLE IF NOT EXISTS whisper_settings (
+        room uuid PRIMARY KEY REFERENCES whisper_pairs(id),
+        theme text NOT NULL DEFAULT '', playback jsonb
+      );
       CREATE TABLE IF NOT EXISTS whisper_dm (
       seq bigserial PRIMARY KEY, room uuid REFERENCES whisper_pairs(id) NOT NULL,
       body text NOT NULL, media_bytes integer NOT NULL)`);
@@ -91,7 +95,26 @@ function createHistory(connectionString) {
       client.release();
     }
   }
-  return { restore, append, list, pair, read };
+  async function settings(room) {
+    const result = await pool.query('SELECT theme, playback FROM whisper_settings WHERE room=$1', [room]);
+    return result.rows[0] || { theme: '', playback: null };
+  }
+
+  async function setTheme(room, theme) {
+    await pool.query(`INSERT INTO whisper_settings(room, theme) VALUES ($1,$2)
+      ON CONFLICT(room) DO UPDATE SET theme=excluded.theme`, [room, theme]);
+  }
+
+  async function setPlayback(room, playback) {
+    const result = await pool.query(`INSERT INTO whisper_settings(room, playback)
+      SELECT $1::uuid, $2::jsonb WHERE EXISTS (
+        SELECT 1 FROM whisper_dm WHERE room=$1 AND body::json->>'id'=$3
+          AND body::json->>'track' IS NOT NULL)
+      ON CONFLICT(room) DO UPDATE SET playback=excluded.playback`, [room, playback, playback.id]);
+    return result.rowCount > 0;
+  }
+
+  return { restore, append, list, pair, read, settings, setTheme, setPlayback };
 }
 
 module.exports = createHistory;

@@ -962,3 +962,8 @@ audio[hidden], #extras [hidden] { display:none; }
 #musicResults audio { flex:1 1 210px; }
 #musicResults a, .msg-bubble a { display:block; width:100%; color:inherit; }
 #musicResults iframe, .msg-bubble iframe { display:block; width:100%; min-width:min(210px,55vw); height:205px; border:0; border-radius:12px; }
+#translationConsent { margin:auto; padding:22px; color:white; background:#191d36; border:1px solid #484e75; border-radius:18px; width:min(90vw,380px); line-height:1.5; }
+#translationConsent::backdrop { background:#06081bb0; }
+#translationConsent form { display:flex; justify-content:flex-end; margin-top:16px; gap:10px; }
+#translationConsent button, #themeScope { color:white; background:#292e50; padding:10px 14px; border:1px solid #50577c; border-radius:12px; cursor:pointer; }
+#translationConsent button[value=save] { background:#6553d9; }

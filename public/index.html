@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=dm4">
+  <link rel="stylesheet" href="style.css?v=dm5">
 </head>
 <body>
   <!-- Background Glow FX -->
@@ -117,7 +117,7 @@
           <option value="zh">简体中文</option>
           <option value="zh-TW">繁體中文（台灣）</option>
         </select>
-      <select id="translation" aria-label="Автоперевод новых сообщений" data-aria-label="translate">
+      <select id="translation" autocomplete="off" aria-label="Автоперевод новых сообщений" data-aria-label="translate">
         <option value="" data-label="off">Перевод выключен</option>
         <option value="en" data-label="toEn">Перевод на английский</option>
         <option value="zh-CN" data-label="toZh">Перевод на упрощённый китайский</option>
@@ -126,6 +126,13 @@
       </select>
     </div>
 
+    <dialog id="translationConsent">
+      <p data-label="confirm"></p>
+      <form method="dialog">
+        <button value="cancel" data-label="cancel"></button>
+        <button value="save" data-label="save"></button>
+      </form>
+    </dialog>
     <!-- Main Layout Content -->
     <div class="app-body">
       <!-- Chat Area -->
@@ -150,6 +157,10 @@
             <button id="discard" data-label="cancel"></button>
           </section>
           <section id="themePanel" hidden>
+            <select id="themeScope" data-aria-label="theme">
+              <option value="shared" data-label="sharedTheme"></option>
+              <option value="personal" data-label="personalTheme"></option>
+            </select>
             <button id="resetTheme" data-label="resetTheme"></button>
             <button class="swatch" style="background:#29325f" aria-label="🌌">🌌</button>
             <button class="swatch" style="background:#174441" aria-label="🌲">🌲</button>
@@ -163,9 +174,12 @@
               <button data-label="searchMusic"></button>
             </form>
             <div id="musicResults" aria-live="polite"></div>
+            <label><input type="checkbox" id="together"> <span data-label="together"></span></label>
+            <button id="soloSong" data-label="soloSong"></button>
+            <input id="localMp3" type="file" accept="audio/mpeg" hidden>
+            <audio id="soloPlayer" controls hidden></audio>
             <button id="uploadSong" data-label="uploadSong"></button>
             <input hidden type="file" accept="audio/mpeg" id="songFile">
-            <label><input type="checkbox" id="together"> <span data-label="together"></span></label>
             <select id="playlist" data-aria-label="music"></select>
             <audio id="player" preload="none" controls></audio>
           </section></div>
@@ -291,6 +305,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="app.js?v=dm4"></script>
+  <script src="app.js?v=dm5"></script>
 </body>
 </html>
