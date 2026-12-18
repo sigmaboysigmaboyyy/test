@@ -954,3 +954,11 @@ body { min-height: 100dvh; }
 audio { display:block; width:min(260px,58vw); height:42px; }
 audio[hidden], #extras [hidden] { display:none; }
 #contacts button { overflow-wrap:anywhere; }
+#discover { display:flex; gap:6px; width:100%; }
+#queryMusic { flex:1; min-width:0; border:1px solid #50577c; border-radius:12px; padding:10px; color:white; background:#101225; }
+#musicResults { width:100%; overflow-wrap:anywhere; }
+#musicResults:empty { display:none; }
+#musicResults > div { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 0; border-bottom:1px solid #383e62; }
+#musicResults audio { flex:1 1 210px; }
+#musicResults a, .msg-bubble a { display:block; width:100%; color:inherit; }
+#musicResults iframe, .msg-bubble iframe { display:block; width:100%; min-width:min(210px,55vw); height:205px; border:0; border-radius:12px; }

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=dm3">
+  <link rel="stylesheet" href="style.css?v=dm4">
 </head>
 <body>
   <!-- Background Glow FX -->
@@ -136,6 +136,13 @@
           <button id="paint" data-title="theme" data-aria-label="theme">🎨</button>
         </div>
         <div id="extras">
+          <section id="micHelp" hidden>
+            <span data-label="micError"></span>
+            <button id="tryMic" data-label="retryMic"></button>
+            <button id="chooseVoice" data-label="chooseVoice"></button>
+            <input type="file" id="voiceFile" accept="audio/mp4,audio/mpeg,audio/webm,audio/ogg,.m4a" hidden>
+            <button id="closeHelp" data-label="cancel"></button>
+          </section>
           <section id="voicePanel" hidden>
             <span id="duration"></span><audio id="previewVoice" controls hidden></audio>
             <button id="finishVoice" data-label="stop"></button>
@@ -151,11 +158,16 @@
             <input hidden type="file" accept="image/*" id="picture">
           </section>
           <section id="musicPanel" hidden>
+            <form id="discover">
+              <input id="queryMusic" data-placeholder="discover" data-aria-label="discover" type="search" required maxlength="500">
+              <button data-label="searchMusic"></button>
+            </form>
+            <div id="musicResults" aria-live="polite"></div>
             <button id="uploadSong" data-label="uploadSong"></button>
             <input hidden type="file" accept="audio/mpeg" id="songFile">
             <label><input type="checkbox" id="together"> <span data-label="together"></span></label>
             <select id="playlist" data-aria-label="music"></select>
-            <audio id="player" controls></audio>
+            <audio id="player" preload="none" controls></audio>
           </section></div>
         <section id="inbox">
           <h2 data-label="channel"></h2>
@@ -279,6 +291,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="app.js?v=dm3"></script>
+  <script src="app.js?v=dm4"></script>
 </body>
 </html>

@@ -196,7 +196,10 @@ io.on('connection', (socket) => {
       }
       audio = data.audio;
     }
-    if (!text && !image && !audio) return;
+    const audius = !image && !audio && typeof data.audius === 'string' &&
+      /^[a-zA-Z0-9_-]{3,32}$/.test(data.audius) && typeof data.track === 'string' && data.track.trim()
+      ? data.audius : null;
+    if (!text && !image && !audio && !audius) return;
 
     const msgObj = {
       id: 'msg-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
@@ -209,7 +212,8 @@ io.on('connection', (socket) => {
       text: text.slice(0, 2000), // Max text length
       image: image,
       audio,
-      track: audio && typeof data.track === 'string' ? data.track.slice(0, 120) : null,
+      audius,
+      track: (audio || audius) && typeof data.track === 'string' ? data.track.slice(0, 120) : null,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       timestamp: Date.now()
     };

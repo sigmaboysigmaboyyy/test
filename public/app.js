@@ -9,7 +9,14 @@
     stop: ['Стоп', 'Stop', '停止', '停止'],
     together: ['Слушать вместе', 'Listen together', '一起听', '一起聽'],
     uploadSong: ['Поделиться MP3 · 8 МБ', 'Share MP3 · 8 MB', '分享 MP3 · 8 MB', '分享 MP3 · 8 MB'],
-    micError: ['Разрешите доступ к микрофону', 'Allow microphone access or try a supported browser.', '请允许使用麦克风', '請允許使用麥克風'],
+    micError: ['Закройте плавающие окна и разрешите микрофон в браузере.', 'Close floating bubbles and overlays, then allow microphone access in your browser.', '请关闭悬浮窗并允许浏览器使用麦克风。', '請關閉浮動視窗，並允許瀏覽器使用麥克風。'],
+    retryMic: ['Повторить','Retry','重试','再試一次'],
+    chooseVoice: ['Аудиозапись · 3 МБ','Choose recording · 3 MB','选择录音 · 3 MB','選擇錄音 · 3 MB'],
+    discover: ['Поиск Audius или ссылка YouTube / Spotify','Search Audius or paste YouTube / Spotify link','搜索 Audius 或粘贴 YouTube / Spotify 链接','搜尋 Audius 或貼上 YouTube / Spotify 連結'],
+    searchMusic: ['Найти','Search','搜索','搜尋'],
+    shareTrack: ['Добавить в чат','Share in chat','分享到聊天','分享至聊天'],
+    noMusic: ['Нет доступных треков','No playable tracks found','没有可播放的歌曲','沒有可播放的歌曲'],
+    unavailable: ['Не удалось открыть музыку','Could not load music','无法加载音乐','無法載入音樂'],
     mediaError: ['Проверьте формат, размер и подключение.', 'Check the file type, size and connection.', '请检查文件格式、大小和网络。', '請檢查檔案格式、大小及網路。'],
     toZhTw: ['Перевод на традиционный китайский (Тайвань)', 'Translate to Traditional Chinese (Taiwan)', '翻译成繁体中文（台湾）', '翻譯成繁體中文（台灣）'],
     inbox: ['‹ Чаты','‹ Chats','‹ 消息', "‹ 聊天"],
@@ -524,10 +531,129 @@
     } catch {
       stream?.getTracks().forEach(track => track.stop());
       discardVoice();
-      alert(t('micError'));
+      openPanel('micHelp');
     } finally { byId('mic').disabled = false; }
   };
 
+  byId('tryMic').onclick = () => byId('mic').click();
+  byId('closeHelp').onclick = () => openPanel('');
+  byId('chooseVoice').onclick = () => byId('voiceFile').click();
+  byId('voiceFile').onchange = event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    const type = /[.]m4a$/i.test(file.name) ? 'audio/mp4' : file.type;
+    if (!file.size || file.size > 3 * 1024 * 1024 || !/^audio[/](mp4|mpeg|ogg|webm)$/.test(type)) {
+      return alert(t('mediaError'));
+    }
+    draft = file.slice(0, file.size, type);
+    preview.src = URL.createObjectURL(draft);
+    byId('duration').textContent = '';
+    preview.hidden = byId('sendVoice').hidden = false;
+    byId('finishVoice').hidden = true;
+    openPanel('voicePanel');
+  };
+
+  const results = byId('musicResults');
+  function providerLink(text) {
+    if (!text?.startsWith('https://')) return;
+    const url = parseLink(text);
+    if (!url) return;
+    const parts = url.pathname.split('/');
+    if (url.hostname === 'open.spotify.com' && ['track','album','playlist'].includes(parts[1]) &&
+        /^[a-zA-Z0-9]{22}$/.test(parts[2] || '')) {
+      return {name:'Spotify', src:'https://open.spotify.com/embed/' + parts[1] + '/' + parts[2],
+        link:'https://open.spotify.com/' + parts[1] + '/' + parts[2]};
+    }
+    const video = url.hostname === 'youtu.be' ? parts[1] :
+      ['music.youtube.com','www.youtube.com','youtube.com','m.youtube.com'].includes(url.hostname)
+        ? url.searchParams.get('v') : '';
+    if (/^[a-zA-Z0-9_-]{11}$/.test(video || '')) {
+      return {name:'YouTube', src:'https://www.youtube-nocookie.com/embed/' + video,
+        link:'https://youtu.be/' + video};
+    }
+  }
+  function parseLink(value) {
+    try { return new URL(value); } catch { return null; }
+  }
+  function embedMusic(container, provider) {
+    const frame = document.createElement('iframe');
+    frame.src = provider.src;
+    frame.title = provider.name;
+    frame.allow = 'autoplay; encrypted-media; fullscreen';
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    const link = document.createElement('a');
+    link.href = provider.link;
+    link.textContent = provider.name + ' ↗';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    container.append(frame, link);
+  }
+  function shareButton(payload) {
+    const button = document.createElement('button');
+    button.dataset.label = 'shareTrack';
+    button.textContent = t('shareTrack');
+    button.onclick = () => {
+      if (!socket.connected || !readyForAudio) return alert(t('gifOffline'));
+      socket.emit('chat:send', payload);
+      results.replaceChildren();
+      byId('queryMusic').value = '';
+    };
+    return button;
+  }
+  let searchVersion = 0;
+  byId('discover').onsubmit = async event => {
+    event.preventDefault();
+    const query = byId('queryMusic').value.trim();
+    const version = ++searchVersion;
+    results.replaceChildren();
+    if (!query) return;
+    const provider = providerLink(query);
+    if (provider) {
+      embedMusic(results, provider);
+      results.append(shareButton({text:provider.link}));
+      return;
+    }
+    if (/^https?:/i.test(query)) {
+      results.textContent = t('unavailable');
+      return;
+    }
+    results.textContent = t('loading');
+    try {
+      const params = new URLSearchParams({query,limit:10});
+      const response = await fetch('https://api.audius.co/v1/tracks/search?' + params, {referrerPolicy:'no-referrer'});
+      if (!response.ok) throw Error();
+      const {data} = await response.json();
+      if (version !== searchVersion) return;
+      results.replaceChildren();
+      for (const song of data) {
+        if (!song.is_streamable || song.is_stream_gated || !/^[a-zA-Z0-9_-]{3,32}$/.test(song.id)) continue;
+        const row = document.createElement('div');
+        const title = song.title + ' · ' + song.user.name;
+        const link = document.createElement('a');
+        link.href = 'https://audius.co' + song.permalink;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = title + ' ↗';
+        const listen = document.createElement('audio');
+        listen.controls = true;
+        listen.preload = 'none';
+        listen.src = audiusStream(song.id);
+        listen.onplay = () => {
+          player.pause();
+          for (const other of results.querySelectorAll('audio')) if (other !== listen) other.pause();
+        };
+        row.append(link, listen, shareButton({audius:song.id, track:title}));
+        results.append(row);
+      }
+      if (!results.childElementCount) results.textContent = t('noMusic');
+    } catch {
+      if (version === searchVersion) results.textContent = t('unavailable');
+    }
+  };
+  function audiusStream(id) {
+    return 'https://api.audius.co/v1/tracks/' + encodeURIComponent(id) + '/stream';
+  }
   byId('uploadSong').onclick = () => byId('songFile').click();
   byId('songFile').onchange = event => {
     const file = event.target.files[0];
@@ -537,8 +663,8 @@
     sendAudio(file, file.name);
   };
   function addTrack(msg) {
-    if (!msg.track || !msg.audio || tracks.has(msg.id)) return;
-    tracks.set(msg.id, msg.audio);
+    if (!msg.track || (!msg.audio && !msg.audius) || tracks.has(msg.id)) return;
+    tracks.set(msg.id, msg.audius ? audiusStream(msg.audius) : msg.audio);
     playlist.add(new Option(msg.track, msg.id));
     if (!activeTrack) selectTrack(msg.id);
   }
@@ -1062,7 +1188,18 @@
     badge.hidden = !awayIds.has(badge.dataset.owner);
     msgEl.querySelector('.msg-username').after(badge);
 
-    if (msg.audio) {
+    const provider = providerLink(msg.text);
+    if (provider) {
+      const bubble = msgEl.querySelector('.msg-bubble');
+      const button = document.createElement('button');
+      button.textContent = '▶ ' + provider.name;
+      button.onclick = () => {
+        button.remove();
+        embedMusic(bubble, provider);
+      };
+      bubble.append(button);
+    }
+    if (msg.audio || msg.audius) {
       const control = document.createElement(msg.track ? 'button' : 'audio');
       if (msg.track) {
         control.textContent = '♫ ' + msg.track;
@@ -1099,7 +1236,7 @@
       }
     }
     messagesList.appendChild(msgEl);
-    if (!gif && !isSelf && msg.text && translation.value &&
+    if (!provider && !gif && !isSelf && msg.text && translation.value &&
         (live || (translationSince && msg.timestamp >= translationSince))) {
       const job = {message: msgEl, text: msg.text, id: msg.id, version: generation};
       pending.set(msgEl, job);
