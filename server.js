@@ -37,14 +37,16 @@ setInterval(() => {
   for (const [id,entry] of invitations) if (entry.until <= Date.now()) invitations.delete(id);
 },60000).unref();
 
-async function publish(socket, message) {
+async function publish(socket, message, nonce, ack) {
   const room = socket.data.room;
   if (!room) return;
   try {
-    await history.append(message,room);
-    io.to(room).emit('chat:message', message);
+    const inserted = await history.append(message, room, nonce);
+    if (inserted) io.to(room).emit('chat:message', message);
+    if (ack) ack(true);
   } catch (err) {
     console.error('Could not persist message', err.code);
+    if (ack) return ack(false);
     socket.emit('chat:save_failed', { text: message.type === 'user' ? message.text : '' });
   }
 }
@@ -72,6 +74,7 @@ async function inbox(socket) {
   const me = socket.data.me;
   const pairs = await history.list(me);
   socket.emit('dm:list', pairs.map(p => ({id:p.id, name:p.a === me ? p.name_b : p.name_a})));
+  return pairs;
 }
 
 io.on('connection', (socket) => {
@@ -173,8 +176,8 @@ io.on('connection', (socket) => {
     socket.emit('user:registered', userObj);
 
     try {
-      await inbox(socket);
-      const pair = (await history.list(authorId)).find(p => p.id === socket.handshake.auth.room);
+      const pairs = await inbox(socket);
+      const pair = pairs.find(p => p.id === socket.handshake.auth.room);
       if (!pair || !socket.connected) return;
       socket.data.ids = [pair.a,pair.b];
       await socket.join(pair.id);
@@ -185,7 +188,7 @@ io.on('connection', (socket) => {
       socket.emit('theme:changed', settings.theme);
       if (settings.playback) socket.emit('music:sync', settings.playback);
       broadcastRoster();
-    } catch { fail(); }
+    } catch { socket.emit('join:failed'); }
   });
 
   socket.on('user:away', away => {
@@ -196,7 +199,7 @@ io.on('connection', (socket) => {
   });
 
   // Handle incoming chat message
-  socket.on('chat:send', (data) => {
+  socket.on('chat:send', (data, ack) => {
     const user = onlineUsers.get(socket.id);
     if (!user) return; // Must be registered
 
@@ -246,7 +249,9 @@ io.on('connection', (socket) => {
       timestamp: Date.now()
     };
 
-    publish(socket, msgObj);
+    const nonce = typeof data.nonce === 'string' && /^[a-f0-9]{32}$/.test(data.nonce)
+      ? data.nonce : null;
+    publish(socket, msgObj, nonce, typeof ack === 'function' ? ack : null);
   });
 
   // Handle typing indicator

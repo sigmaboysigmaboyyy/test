@@ -22,6 +22,10 @@ function createHistory(connectionString) {
         room uuid PRIMARY KEY REFERENCES whisper_pairs(id),
         theme text NOT NULL DEFAULT '', playback jsonb
       );
+      CREATE TABLE IF NOT EXISTS whisper_receipts (
+        room uuid REFERENCES whisper_pairs(id), sender text, nonce text,
+        created_at timestamptz DEFAULT now(), PRIMARY KEY(room,sender,nonce)
+      );
       CREATE TABLE IF NOT EXISTS whisper_dm (
       seq bigserial PRIMARY KEY, room uuid REFERENCES whisper_pairs(id) NOT NULL,
       body text NOT NULL, media_bytes integer NOT NULL)`);
@@ -67,11 +71,20 @@ function createHistory(connectionString) {
     return result.rows.map(r => JSON.parse(r.body));
   }
 
-  async function append(message, room) {
+  async function append(message, room, nonce) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       await client.query('LOCK TABLE whisper_dm IN SHARE ROW EXCLUSIVE MODE');
+      if (nonce) {
+        const receipt = await client.query(`INSERT INTO whisper_receipts(room,sender,nonce)
+          VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [room,message.authorId,nonce]);
+        if (!receipt.rowCount) {
+          await client.query('COMMIT');
+          return false;
+        }
+        await client.query("DELETE FROM whisper_receipts WHERE room=$1 AND created_at < now() - interval '7 days'", [room]);
+      }
       const size = (message.audio?.length || 0) + (message.image?.length || 0) + (message.avatar?.length || 0);
       await client.query('INSERT INTO whisper_dm(body, media_bytes, room) VALUES ($1, $2, $3)',
         [JSON.stringify(message), size, room]);
@@ -87,7 +100,7 @@ function createHistory(connectionString) {
         ) ranked WHERE position > $1 OR cumulative > $2
       )`, [limit, mediaBudget, room]);
       await client.query('COMMIT');
-      return result.rowCount;
+      return true;
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
       throw err;

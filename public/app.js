@@ -37,7 +37,9 @@
     gifBusy: ['Поиск…', 'Searching…', '搜索中…', "搜尋中…"],
     gifEmpty: ['Нет GIF. Попробуйте другой запрос.', 'No GIFs found. Try another search.', '没有动图，请换个关键词。', "找不到 GIF，請試試其他關鍵字。"],
     gifError: ['Не удалось загрузить GIF. Попробуйте ещё раз.', 'Could not load GIFs. Try again.', '动图加载失败，请重试。', "無法載入 GIF，請再試一次。"],
-    gifOffline: ['Дождитесь подключения', 'Wait for chat to reconnect', '请等待重新连接', "請等待聊天重新連線"],
+    reconnecting: ['Подключение…','Connecting…','正在连接…','連線中…'],
+    queued: ['Ожидают отправки','Waiting to send','等待发送','等待傳送'],
+    retrySend: ['Повторная отправка…','Retrying delivery…','正在重试发送…','正在重試傳送…'],
     badFile: ['Не удалось открыть изображение', 'Unable to open image', '无法打开图片', "無法開啟圖片"],
   "title": [
     "Whisper — Личные сообщения",
@@ -464,7 +466,7 @@
       } catch { alert(t('storageError')); }
       return;
     }
-    if (!socket.connected) return alert(t('gifOffline'));
+    if (!socket.connected) return ensureConnection();
     socket.timeout(12000).emit('theme:set', value, (error, saved) => {
       if (error || !saved) return alert(t('saveFailed'));
       localStorage.setItem(scopeKey, 'shared');
@@ -491,14 +493,14 @@
   function sendAudio(blob, track) {
     const reader = new FileReader();
     reader.onload = () => {
-      if (!socket.connected || !readyForAudio) return alert(t('gifOffline'));
+      if (!socket.connected || !roomReady) return ensureConnection();
       socket.emit('chat:send', { audio: reader.result, track });
       if (!track) discardVoice();
     };
     reader.onerror = () => alert(t('mediaError'));
     reader.readAsDataURL(blob);
   }
-  let readyForAudio = false;
+  let roomReady = false;
   function discardVoice() {
     clearInterval(timer);
     if (recorder) {
@@ -621,7 +623,7 @@
     button.dataset.label = 'shareTrack';
     button.textContent = t('shareTrack');
     button.onclick = () => {
-      if (!socket.connected || !readyForAudio) return alert(t('gifOffline'));
+      if (!socket.connected || !roomReady) return ensureConnection();
       socket.emit('chat:send', payload);
       results.replaceChildren();
       byId('queryMusic').value = '';
@@ -927,6 +929,55 @@
   }
 
   // Connect to Socket.io backend
+  let outbox = [];
+  let draftKey, outboxKey, sending, retryTimer, joinTimer;
+  let joined = false;
+  function showConnection() {
+    const status = byId('connectionStatus');
+    const info = [];
+    if (!joined) info.push(t('reconnecting'));
+    if (retryTimer) info.push(t('retrySend'));
+    if (outbox.length) info.push(t('queued') + ' · ' + outbox.length);
+    status.textContent = info.join('  ');
+    status.hidden = !info.length;
+  }
+
+  function saveSession(key, value) {
+    try {
+      if (value) sessionStorage.setItem(key, value);
+      else sessionStorage.removeItem(key);
+    } catch { /* Keep the live draft when browser storage is full. */ }
+  }
+
+  function ensureConnection() {
+    showConnection();
+    if (socket && !socket.connected) socket.connect();
+  }
+
+  function flushText() {
+    showConnection();
+    if (!outbox.length || sending || retryTimer || !roomReady || !socket.connected) return;
+    const entry = outbox[0];
+    const attempt = {};
+    sending = attempt;
+    socket.timeout(15000).emit('chat:send', entry, (error, saved) => {
+      if (sending !== attempt) return;
+      sending = null;
+      if (error || !saved) {
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          flushText();
+        }, 3000);
+        showConnection();
+        if (error && socket.connected) socket.disconnect().connect();
+        return;
+      }
+      outbox.shift();
+      saveSession(outboxKey, outbox.length ? JSON.stringify(outbox) : '');
+      flushText();
+    });
+  }
+
   function connectSocket() {
     updateProfileBadge();
     let installation = localStorage.getItem('whisper_installation');
@@ -935,8 +986,22 @@
         byte => byte.toString(16).padStart(2, '0')).join('');
       localStorage.setItem('whisper_installation', installation);
     }
-    socket = io({ auth: { installation, dm: 1, room }, reconnectionDelayMax: 2500 });
-    socket.on('disconnect', () => { readyForAudio = false; });
+    socket = io({ auth: { installation, dm: 1, room }, reconnectionDelayMax: 2500,
+      timeout: 15000, tryAllTransports: true });
+    showConnection();
+    socket.on('disconnect', reason => {
+      clearTimeout(joinTimer);
+      sending = null;
+      joined = roomReady = false;
+      isTypingSent = false;
+      showConnection();
+      if (reason === 'io server disconnect') setTimeout(ensureConnection, 1500);
+    });
+    socket.on('join:failed', () => {
+      if (!joined) setTimeout(() => {
+        if (!joined && socket.connected) socket.disconnect().connect();
+      }, 2500);
+    });
     socket.on('theme:changed', value => {
       sharedTheme = value;
       displayTheme();
@@ -974,16 +1039,34 @@
         contacts.append(button);
         if (verified && room === pair.id) {
           authorized = true;
+          document.querySelector('.chat-section').classList.remove('inbox-mode');
           document.getElementById('dmName').textContent = pair.name;
         }
       }
     }
     socket.on('dm:list', pairs => {
       showContacts(pairs, true);
+      if (!room || !authorized) {
+        joined = true;
+        clearTimeout(joinTimer);
+        showConnection();
+      }
       try { localStorage.setItem('whisper_contacts_' + myId, JSON.stringify(pairs)); } catch {}
     });
     socket.on('user:identity', ({authorId, now}) => {
       myId = authorId;
+      if (room && !draftKey) {
+        draftKey = 'whisper_draft_' + authorId + '_' + room;
+        outboxKey = 'whisper_outbox_' + authorId + '_' + room;
+        try {
+          messageInput.value = sessionStorage.getItem(draftKey) || '';
+          const items = JSON.parse(sessionStorage.getItem(outboxKey) || '[]');
+          if (Array.isArray(items)) outbox = items.filter(item =>
+            item && typeof item.text === 'string' && /^[a-f0-9]{32}$/.test(item.nonce) &&
+            Date.now() - item.created < 86400000);
+        } catch { /* Session storage may be unavailable. */ }
+        showConnection();
+      }
       try {
         const cached = JSON.parse(localStorage.getItem('whisper_contacts_' + myId));
         if (Array.isArray(cached)) showContacts(cached, false);
@@ -1030,10 +1113,16 @@
     window.addEventListener('pageshow', resume);
     window.addEventListener('pagehide', () => setAway(true));
     window.addEventListener('online', resume);
+    window.addEventListener('focus', resume);
+    messageInput.addEventListener('focus', resume);
     document.addEventListener('visibilitychange', resume);
     activity();
 
     socket.on('connect', () => {
+      clearTimeout(joinTimer);
+      joinTimer = setTimeout(() => {
+        if (!joined && socket.connected) socket.disconnect().connect();
+      }, 90000);
       socket.emit('user:join', { ...currentUser, away });
     });
 
@@ -1048,7 +1137,9 @@
       if (!authorized) return;
       document.querySelector('.chat-section').classList.remove('inbox-mode');
       queue.length = 0;
-      readyForAudio = true;
+      clearTimeout(joinTimer);
+      joined = roomReady = true;
+      flushText();
       rebuildPlaylist(history);
       messagesList.innerHTML = '';
       const present = new Set(history.map(m => m.id));
@@ -1373,14 +1464,19 @@
     const text = messageInput.value.trim();
 
     if (!room || (!text && !attachedImageData)) return;
-    if (!socket?.connected) return alert(t('gifOffline'));
-
-    socket.emit('chat:send', {
-      text: text,
-      image: attachedImageData
-    });
-
+    if (attachedImageData) {
+      if (!socket?.connected || !roomReady) return ensureConnection();
+      socket.emit('chat:send', { text, image: attachedImageData });
+    } else {
+      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+        byte => byte.toString(16).padStart(2, '0')).join('');
+      outbox.push({ text, nonce, created: Date.now() });
+      saveSession(outboxKey, JSON.stringify(outbox));
+      ensureConnection();
+      flushText();
+    }
     messageInput.value = '';
+    saveSession(draftKey, '');
     clearAttachment();
     stopTyping();
     messageInput.focus();
@@ -1388,7 +1484,8 @@
 
   // Typing event listener
   messageInput.addEventListener('input', () => {
-    if (!socket) return;
+    if (draftKey) saveSession(draftKey, messageInput.value);
+    if (!socket?.connected || !roomReady) return;
     if (!isTypingSent) {
       isTypingSent = true;
       socket.emit('user:typing', true);
@@ -1399,7 +1496,7 @@
 
   // Send on Enter (Shift+Enter for new line)
   messageInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
       e.preventDefault();
       chatForm.dispatchEvent(new Event('submit'));
     }
@@ -1476,7 +1573,7 @@
           image.src = url;
           tile.append(image);
           tile.onclick = () => {
-            if (!socket?.connected) return alert(t('gifOffline'));
+            if (!socket?.connected || !roomReady) return ensureConnection();
             socket.emit('chat:send', {text:url});
             showGifs(false);
           };

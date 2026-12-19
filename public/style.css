@@ -967,3 +967,5 @@ audio[hidden], #extras [hidden] { display:none; }
 #translationConsent form { display:flex; justify-content:flex-end; margin-top:16px; gap:10px; }
 #translationConsent button, #themeScope { color:white; background:#292e50; padding:10px 14px; border:1px solid #50577c; border-radius:12px; cursor:pointer; }
 #translationConsent button[value=save] { background:#6553d9; }
+
+#connectionStatus { padding:6px 12px; background:#282445; color:#e6e0ff; font-size:13px; text-align:center; flex:none; }
